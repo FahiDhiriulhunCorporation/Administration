@@ -3226,7 +3226,7 @@ function vehStatFieldset(s, x){
       vS('Duration', k + '.duration', VEH_DURATIONS, x.duration || '', null, { attrs:' data-dur onchange="vehDurChanged(this)"' }) +
       vF('Expiry date', k + '.expiry', x.expiry, 'date', { attrs:' data-dur-end onchange="vehDurChanged(this)"' }))}
     <div class="h-3.5"></div>
-    ${vGrid(3, vF('Cost (' + esc(vehSettings.currency) + ')', k + '.cost', x.cost, 'number') + `<div class="sm:col-span-2"><label class="${VEH_LBL}">Document</label>${attRow('vd-' + k, x.docFile, 'Attach the document', x.docUrl)}</div>`)}
+    ${vGrid(3, vF('Cost (' + esc(vehSettings.currency) + ')', k + '.cost', x.cost, 'number') + `<div class="sm:col-span-2"><label class="${VEH_LBL}">Document</label>${attRow('vd-' + k, x.docFile, 'Add link to the document', x.docUrl)}</div>`)}
     <div class="text-[11.5px] text-slate-400 mt-2.5">A reminder shows ${vehSettings.remindDays} days before expiry and again once it has expired.</div></fieldset>`;
 }
 function vehDurChanged(el){
@@ -3249,7 +3249,7 @@ function vehicleFormHtml(v){
       vF('Odometer (km / hrs)', 'mileage', v.mileage, 'number'))}
     ${vSec('Statutory documents')}
         <fieldset class="border border-slate-200 rounded-lg p-4 mb-3.5"><legend class="px-1.5 text-xs font-semibold text-slate-600">Vehicle registry</legend>
-      ${vGrid(3, vF('Registration date', 'registry.date', reg.date, 'date') + vF('Registered owner', 'registry.owner', reg.owner) + vF('Certificate no.', 'registry.certNo', reg.certNo) + `<div class="sm:col-span-3"><label class="${VEH_LBL}">Registry document</label>${attRow('vd-registry', reg.docFile, 'Attach the registry certificate', reg.docUrl)}</div>`)}</fieldset>
+      ${vGrid(3, vF('Registration date', 'registry.date', reg.date, 'date') + vF('Registered owner', 'registry.owner', reg.owner) + vF('Certificate no.', 'registry.certNo', reg.certNo) + `<div class="sm:col-span-3"><label class="${VEH_LBL}">Registry document</label>${attRow('vd-registry', reg.docFile, 'Add link to the registry certificate', reg.docUrl)}</div>`)}</fieldset>
     ${VEH_STATUTORY.map(s => vehStatFieldset(s, v[s.key] || {})).join('')}
     ${vSec('Notes')}${vTa('', 'notes', v.notes, { ph:'Any other information' })}
     ${vFoot(v.id ? 'Save changes' : 'Add vehicle', `saveVehicleForm('${v.id || ''}')`, v.id && canManageInventory() ? `vehConfirmDelete('${v.id}')` : '')}`;
@@ -3509,7 +3509,7 @@ function openVehFuelForm(id){
       vS('Charge to', 'fundType', VEH_FUND_TYPES, r.fundType || 'PR', null, { attrs:' onchange="vehRefreshReqSelect()"' }) +
       `<div><label class="${VEH_LBL}">Requisition</label><select name="requisitionId" class="${VEH_FIELD} bg-white" onchange="vehUpdateReqInfo()"></select></div>` +
       `<div class="sm:col-span-2" id="veh-req-info"></div><div class="sm:col-span-2"><label class="${VEH_LBL}" id="veh-po-lbl">PO no.</label><input name="poNo" value="${esc(r.poNo || r.ref || '')}" class="${VEH_FIELD}"></div>` +
-      `<div class="sm:col-span-2 ${(r.fundType || 'PR') === 'PR' ? '' : 'hidden'}" id="veh-fuel-att"><div class="text-[11px] text-slate-400 mt-1">In the order they come: the PO is issued, the vehicle is fuelled and the vendor gives the delivery note, then the invoice is mailed later — add it when it arrives (Edit).</div>${fuelAttRow('poFile', r.poFile, 'Attach the PO', '1 · Purchase order', 'issued before fuelling')}${fuelAttRow('deliveryFile', r.deliveryFile, 'Attach the delivery note', '2 · Delivery note', 'from the vendor, after fuelling')}${fuelAttRow('invoiceFile', r.invoiceFile, 'Add link to the invoice', '3 · Invoice', 'mailed by the vendor later')}${AI_READ_URL ? `<div class="mt-2"><button type="button" onclick="fuelReadInvoice(this)" class="text-xs font-semibold text-brand-600 hover:underline">✨ Read the attached invoice with AI</button> <span class="text-[11px] text-slate-400">Fills the empty fields only. Check them before saving.</span></div>` : ''}</div>`)}</fieldset>` +
+      `<div class="sm:col-span-2 ${(r.fundType || 'PR') === 'PR' ? '' : 'hidden'}" id="veh-fuel-att"><div class="text-[11px] text-slate-400 mt-1">In the order they come: the PO is issued, the vehicle is fuelled and the vendor gives the delivery note, then the invoice is mailed later — add it when it arrives (Edit).</div>${fuelAttRow('poFile', r.poFile, 'Add link to the PO', '1 · Purchase order', 'issued before fuelling')}${fuelAttRow('deliveryFile', r.deliveryFile, 'Add link to the delivery note', '2 · Delivery note', 'from the vendor, after fuelling')}${fuelAttRow('invoiceFile', r.invoiceFile, 'Add link to the invoice', '3 · Invoice', 'mailed by the vendor later')}${AI_READ_URL ? `<div class="mt-2"><button type="button" onclick="fuelReadInvoice(this)" class="text-xs font-semibold text-brand-600 hover:underline">✨ Read the attached invoice with AI</button> <span class="text-[11px] text-slate-400">Fills the empty fields only. Check them before saving.</span></div>` : ''}</div>`)}</fieldset>` +
     vF('Litres', 'litres', r.litres, 'number', { req:1, attrs:' oninput="vehFuelCalc()"' }) + vF('Rate per litre (' + esc(vehSettings.currency) + ')', 'rate', r.rate, 'number', { attrs:' oninput="vehFuelCalc()"' }) +
     vF('Total cost (' + esc(vehSettings.currency) + ')', 'total', r.total, 'number', { req:1, attrs:' oninput="vehUpdateReqInfo()"' }) + vF('Odometer (km / hrs)', 'odometer', r.odometer, 'number') +
     vF('Fuel station', 'station', r.station) + vF('Delivery note no.', 'ref', r.poNo ? r.ref : '') +
@@ -3526,7 +3526,7 @@ const fuelB64 = u8 => { let bin = ''; for(let i = 0; i < u8.length; i += 0x8000)
 async function fuelReadInvoice(btn){
   const att = fuelAtt.invoiceFile;
   if(!AI_READ_URL){ toast('The AI invoice reader is not set up yet.', true); return; }
-  if(!att){ toast('Attach the invoice first.', true); return; }
+  if(!att){ toast('Add link to the invoice first.', true); return; }
   const label = btn.innerHTML; btn.disabled = true; btn.textContent = 'Reading the invoice…';
   try{
     const files = att.pdf ? [{ type:'application/pdf', data:fuelB64(att.bytes) }] : att.pages.map(pg => ({ type:'image/jpeg', data:String(pg.jpeg).split(',')[1] }));
@@ -5075,7 +5075,7 @@ function lkPrompt(label, done){
 function lkIsPicker(t){
   const acc = String(t.accept || ''), h = String(t.getAttribute('onchange') || '');
   if(!/pdf/i.test(acc) || typeof t.onchange !== 'function') return false;
-  if(/vehReadDoc|pcInPick|utReadInvoice|pcInvoiceFileChosen|handleImageSelect|dashBgFile|sigpad/.test(h)) return false;
+  if(/vehReadDoc|utReadInvoice|handleImageSelect|dashBgFile|sigpad/.test(h)) return false;
   return true;
 }
 document.addEventListener('click', ev => {
@@ -5323,7 +5323,8 @@ async function pcAiCheckStatement(){
 }
 async function pcInvoiceFileChosen(input){
   const files = [...input.files]; if(!files.length) return; input.value = '';
-  const st = document.getElementById('pc-inv-status'); st.textContent = 'Reading the invoice…';
+  const st = document.getElementById('pc-inv-status');
+  if(files[0].isLink){ const row = pcAddInvoice({}); try{ await pcAttachToRow(row, files); st.textContent = 'Link added. Type the invoice details in.'; }catch(e){ st.textContent = 'Could not add the link: ' + (e && e.message ? e.message : e); } return; } st.textContent = 'Reading the invoice…';
   try{
     let got = null, how = 'the text reader', aiErr = '';
     if(AI_READ_URL){ try{ got = pcFromAi(await utAiRead(files[0], 'petty-cash-invoice')); how = 'AI'; }catch(e){ console.error(e); aiErr = e && e.message ? e.message : String(e); } }
@@ -5467,7 +5468,7 @@ async function openPcForm(id, mode, preset){
       ${vF('Change / balance received (MVR)', 'changeAmount', d.processedDate ? (d.balanceReturned != null ? d.balanceReturned : '') : d.changeAmount, 'number')}
       <div class="text-[11.5px] text-slate-400 self-end pb-2.5" id="pc-change-hint">Printed as "Amount Handed Over" and "Balance Received" on the form.</div>
     </div>
-    <div class="mt-3.5"><label class="${VEH_LBL}">Signed petty cash request <span class="font-normal text-slate-400">(optional)</span></label><input type="hidden" id="pc-form-link" name="formLink" value="${esc(d.formLink || '')}">${d.formLink && vSafeUrl(d.formLink) ? `<div class="text-[11px] text-slate-400 mb-1">Saved earlier as a link: ${vLink(d.formLink, 'open')}</div>` : ''}${trAttRow('pcform', d.formFile && d.formFile.fileId ? d.formFile : null, 'Attach the signed petty cash request')}<div class="text-[11px] text-slate-400 mt-1">If you attach the signed form, the requester doesn't need to sign here.</div></div>
+    <div class="mt-3.5"><label class="${VEH_LBL}">Signed petty cash request <span class="font-normal text-slate-400">(optional)</span></label><input type="hidden" id="pc-form-link" name="formLink" value="${esc(d.formLink || '')}">${d.formLink && vSafeUrl(d.formLink) ? `<div class="text-[11px] text-slate-400 mb-1">Saved earlier as a link: ${vLink(d.formLink, 'open')}</div>` : ''}${trAttRow('pcform', d.formFile && d.formFile.fileId ? d.formFile : null, 'Add link to the signed petty cash request')}<div class="text-[11px] text-slate-400 mt-1">If you attach the signed form, the requester doesn't need to sign here.</div></div>
     <div class="mt-3.5"><label class="${VEH_LBL}">Requester's signature</label><div id="pc-sign-box" class="rounded-lg border border-slate-200 px-4 py-3"></div></div>
     ${vFoot(r ? 'Save changes' : 'Create request', `savePcForm('${id || ''}')`)}`, true);
   if(pcIntake && pcIntake.att){ trAtt.pcform = pcIntake.att; const inf = document.getElementById('tr-att-info-pcform'), ac = document.getElementById('tr-att-act-pcform'); if(inf) inf.textContent = '📎 ' + agAttText(pcIntake.att) + ' (the approved request — saved when you press Save)'; if(ac) ac.textContent = 'Change link'; }
@@ -5562,7 +5563,7 @@ async function pcInPick(input){
 async function pcInSave(){
   const f = document.getElementById('vform'), o = vehFormObj(f), att = pcInFile;
   const items = [...document.querySelectorAll('#pc-in-items .pc-in-row')].map(r => { const g = k => r.querySelector(`[data-f="${k}"]`).value.trim(); return { name:g('name'), description:g('description'), qty:vNum(g('qty')) || 1, unitPrice:vNum(g('unitPrice')) }; }).filter(it => it.name || it.description);
-  if(!att) return vFail('Attach the approved form.'); if(!String(o.department || '').trim()) return vFail('Enter the department.'); if(!String(o.purpose || '').trim()) return vFail('Enter the purpose.');
+  if(!att) return vFail('Add link to the approved form.'); if(!String(o.department || '').trim()) return vFail('Enter the department.'); if(!String(o.purpose || '').trim()) return vFail('Enter the purpose.');
   if(!o.category) return vFail('Choose the expense category.'); if(!items.length) return vFail('Add at least one item.'); if(!String(o.hodName || '').trim()) return vFail('Enter the HOD who approved it.');
   items.forEach(it => { if(!it.name) it.name = it.description; });
   const locationId = o.locationId, date = vToday(), loc = pcFund(locationId), cust = pcPerson(loc && loc.pettyCashCustodianUid, loc && loc.pettyCashCustodianName);
@@ -8118,7 +8119,7 @@ function openSdTorList(){
   if(!canManageInventory()){ toast('Only admins can see the TOR.', true); return; }
   const used = [...new Set(sdAll().map(p => p.designation).filter(Boolean))], list = sdDesigs().slice(); used.forEach(u => { if(!list.some(d => d.name.toLowerCase() === u.toLowerCase())) list.push({ name:u, level:'', tor:'', link:'' }); });
   const row = d => { const key = 'sdd' + Math.random().toString(36).slice(2, 8); return `<div class="sd-d rounded-lg border border-slate-200 p-3" data-key="${key}" data-file="${esc(d.file ? JSON.stringify(d.file) : '')}"><div class="grid grid-cols-1 sm:grid-cols-[1fr_11rem_auto] gap-2"><input value="${esc(d.name || '')}" placeholder="Designation, e.g. Senior Officer" class="sd-d-name ${VEH_FIELD} !py-1.5 font-semibold"><select class="sd-d-level ${VEH_FIELD} !py-1.5 bg-white"><option value="">Level…</option>${sdLevels().map(l => `<option ${l === d.level ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select><button type="button" onclick="this.closest('.sd-d').remove()" class="px-1.5 text-slate-400 hover:text-rose-600 text-lg leading-none">×</button></div>
-    <textarea rows="3" placeholder="Terms of reference — duties and responsibilities" class="sd-d-tor ${VEH_FIELD} text-sm mt-2">${esc(d.tor || '')}</textarea><input type="hidden" value="${esc(d.link || '')}" class="sd-d-link">${attRow(key, d.file, 'Attach the TOR document', d.link)}</div>`; };
+    <textarea rows="3" placeholder="Terms of reference — duties and responsibilities" class="sd-d-tor ${VEH_FIELD} text-sm mt-2">${esc(d.tor || '')}</textarea><input type="hidden" value="${esc(d.link || '')}" class="sd-d-link">${attRow(key, d.file, 'Add link to the TOR document', d.link)}</div>`; };
   window.__sdRow = row;
   openModal('Designations & TOR', vFormOpen + `<p class="text-sm text-slate-500 mb-3">Visible to admins only. Each designation has a level and its terms of reference; staff with that designation take its level.</p>` +
     vSec('Staff levels (one per line, in order)') + `<textarea name="levels" rows="5" class="${VEH_FIELD}">${esc(sdLevels().join('\n'))}</textarea>` +
@@ -9667,13 +9668,13 @@ const ANYA_GUIDES = [
     steps:['Open **Finance → Statements** and pick the location tab.', 'Use **Add all ready** to put every settled voucher on the open statement (or **Start statement** if none is open).', 'Press **Preview** to see the Excel workbook before downloading; **Download PDF** or Excel when it looks right.', 'Close the statement when it is complete and send it for replenishment.'],
     acts:[['Open Statements', "goTo('petty-statement')"]] },
   { id:'pc-repl', title:'Replenishment', page:'petty-statement', keys:['replenish','replenishment','top up','refill','reimburse fund'],
-    steps:['In **Statements**, open the closed statement.', 'When finance pays, press **Mark replenished** and enter the amount received.', 'Attach the signed replenishment form so it is filed with the statement.'],
+    steps:['In **Statements**, open the closed statement.', 'When finance pays, press **Mark replenished** and enter the amount received.', 'Add link to the signed replenishment form so it is filed with the statement.'],
     acts:[['Open Statements', "goTo('petty-statement')"]] },
   { id:'pc-count', title:'Cash count', page:'petty-count', keys:['cash count','count cash','count the cash','balance not matching','unbalanced'],
-    steps:['Open **Finance → Cash Count**.', 'Press **Count cash** for the fund and enter the notes and coins you hold.', 'The app compares the count with the expected balance and flags any difference.', 'Attach the signed cash count sheet; use **Export PDF** if you need a copy.'],
+    steps:['Open **Finance → Cash Count**.', 'Press **Count cash** for the fund and enter the notes and coins you hold.', 'The app compares the count with the expected balance and flags any difference.', 'Add link to the signed cash count sheet; use **Export PDF** if you need a copy.'],
     acts:[['Open Cash Count', "goTo('petty-count')"]] },
   { id:'ba', title:'Business advance', page:'business-advance', keys:['business advance','advance','ba statement'],
-    steps:['Open **Finance → Business Advance** and press **+ Business advance**.', 'Record money in with **+ Money received** and each payment with **+ Payment (transferred)** — choose its category and voucher no.', 'Attach the invoice for every payment; the badge shows payments still without one.', 'Press **Excel** (choose the layout) or **PDF** for the statement.'],
+    steps:['Open **Finance → Business Advance** and press **+ Business advance**.', 'Record money in with **+ Money received** and each payment with **+ Payment (transferred)** — choose its category and voucher no.', 'Add link to the invoice for every payment; the badge shows payments still without one.', 'Press **Excel** (choose the layout) or **PDF** for the statement.'],
     acts:[['+ Business advance', "goTo('business-advance'); openBaForm()"]] },
   { id:'pr', title:'Purchase requisition (PR)', page:'purchase-requisitions', keys:['purchase requisition','pr form','requisition','pr ','purchase request'],
     steps:['Open **Finance → Purchase Requisitions** and press **+ New Purchase Requisition**.', 'Attach the PR form from the finance system — the app reads it and fills every field, including the approvals.', 'Check the highlighted fields and save. Later attach the PO and invoices as they arrive.'],
@@ -9688,7 +9689,7 @@ const ANYA_GUIDES = [
     steps:['Open **Fleet → Vehicle Log** and press **+ Vehicle out** when a vehicle leaves.', 'Press **📍 Track** to get a tracking link for the driver\'s phone. **Start Tracking** records the place and time; the route is sampled while the page is open; **Stop Tracking** records the end.', 'When the vehicle comes back press **Return** and enter the reading.', 'Use **Generate log (PDF)** for the monthly log.'],
     acts:[['+ Vehicle out', "goTo('vehicle-log'); openVlForm()"]] },
   { id:'service', title:'Vehicle servicing & issues', page:'servicing', keys:['service','servicing','repair','issue','breakdown','maintenance vehicle'],
-    steps:['Open **Fleet → Servicing**.', 'Press **+ Periodic Service** for routine service or **+ Report Issue** for a fault.', 'Attach the report or invoice; open issues show as a badge until closed.'],
+    steps:['Open **Fleet → Servicing**.', 'Press **+ Periodic Service** for routine service or **+ Report Issue** for a fault.', 'Add link to the report or invoice; open issues show as a badge until closed.'],
     acts:[['Open Servicing', "goTo('servicing')"]] },
   { id:'cleaning', title:'Cleaning checklist', page:'cleaning', keys:['cleaning','checklist','janitor','clean'],
     steps:['Open **Facilities → Cleaning Checklist** and pick the location (set rooms with **Rooms & tasks**).', 'Print the week\'s checklist and have it signed.', 'Press **🔗 Add link to signed copy**, then **Mark week complete**.'],
@@ -11983,7 +11984,7 @@ function openCpEdit(id){
       `<div><label class="${VEH_LBL}">Raised by (department)${vReqStar}</label><input name="department" list="cp-depts" value="${esc(c ? c.department : (authUser && authUser.department) || '')}" class="${VEH_FIELD}"></div>` + vF('Raised by (person)', 'raisedBy', c ? c.raisedBy : (authUser ? authUser.name : ''), 'text', { attrs:' list="cp-people"' }) +
       vF('Date raised', 'date', c ? c.date : vToday(), 'date', { req:1 }) + vF('Location', 'location', c ? c.location : '', 'text') + vF('Assigned to', 'assignedTo', c ? c.assignedTo : '', 'text', { attrs:' list="cp-people"' }) + vS('Status', 'status', CP_STATUS, c ? c.status || 'Open' : 'Open') +
       `<div class="sm:col-span-2"><label class="${VEH_LBL}">Level of complaint${vReqStar}</label><div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-1">${CP_LEVELS.map(l => `<label class="flex items-start gap-2 rounded-lg border border-slate-200 px-3 py-2 cursor-pointer has-[:checked]:border-brand-500 has-[:checked]:ring-1 has-[:checked]:ring-brand-500"><input type="radio" name="level" value="${l}" ${cpLevel(c || {}) === l ? 'checked' : ''} class="mt-0.5"><span><span class="text-sm font-semibold text-slate-800">${l}</span><span class="block text-[11px] text-slate-500 leading-snug">${esc(CP_LEVEL_INFO[l])}</span></span></label>`).join('')}</div></div>` +
-      vTa('Details', 'description', c ? c.description : '', { span:'sm:col-span-2', rows:3 }) + `<div class="sm:col-span-2"><label class="${VEH_LBL}">Attachment (photos, email…)</label>${attRow('cpdoc', c && c.docFile, 'Attach photos or a document (PDF or images)', c && c.link)}</div>`) +
+      vTa('Details', 'description', c ? c.description : '', { span:'sm:col-span-2', rows:3 }) + `<div class="sm:col-span-2"><label class="${VEH_LBL}">Attachment (photos, email…)</label>${attRow('cpdoc', c && c.docFile, 'Add link to photos or a document', c && c.link)}</div>`) +
     vFoot(c ? 'Save' : 'Record complaint', `saveCpEdit('${id || ''}')`, c && canManageInventory() ? `deleteCp('${id}')` : ''), true);
 }
 async function saveCpEdit(id){
@@ -12538,7 +12539,7 @@ function agTrackHtml(d){
     sec('Obligations and deliverables', `agRowEdit('${id}', 'obligations', -1)`, rowsO || '<div class="px-4 py-3 text-sm text-slate-400">No obligations recorded.</div>') +
     sec('Amendments and extensions', `agAmendEdit('${id}', -1)`, (rowsA || '<div class="px-4 py-3 text-sm text-slate-400">No amendments.</div>') + (ed && !agIsTp(d) || ed ? `<div class="px-4 py-2 border-t border-slate-100"><button onclick="agNewAmendment('${id}')" class="text-xs font-semibold text-brand-600 hover:underline">Write an amendment from the template…</button></div>` : '')) +
     sec('Agreement document', '', `<div class="px-4 py-3 text-sm space-y-2"><div class="flex items-center gap-3 flex-wrap">${d.link ? vLink(d.link, '🔗 Open the linked file') : '<span class="text-slate-400">No link.</span>'}${ed ? `<button onclick="closeModal(); openDocEdit('${id}')" class="text-xs font-semibold text-brand-600 hover:underline ml-auto">${d.link ? 'Change link' : 'Add a link'}</button>` : ''}</div>
-      <div class="flex items-center gap-3 flex-wrap">${t.fileId ? `<button onclick="agOpenSigned('${id}')" class="font-semibold text-brand-600 hover:underline">📎 ${esc(t.fileName || 'Agreement file')}</button>` : '<span class="text-slate-400">No file attached.</span>'}${ed ? `<label class="text-xs font-semibold text-brand-600 hover:underline cursor-pointer ml-auto"><input type="file" accept="application/pdf,image/*" multiple class="hidden" onchange="agSignedFile(this, '${id}')">${t.fileId ? 'Change link' : 'Attach the signed agreement'}</label>` : ''}</div></div>`) +
+      <div class="flex items-center gap-3 flex-wrap">${t.fileId ? `<button onclick="agOpenSigned('${id}')" class="font-semibold text-brand-600 hover:underline">📎 ${esc(t.fileName || 'Agreement file')}</button>` : '<span class="text-slate-400">No file attached.</span>'}${ed ? `<label class="text-xs font-semibold text-brand-600 hover:underline cursor-pointer ml-auto"><input type="file" accept="application/pdf,image/*" multiple class="hidden" onchange="agSignedFile(this, '${id}')">${t.fileId ? 'Change link' : 'Add link to the signed agreement'}</label>` : ''}</div></div>`) +
     sec('Additional documents', `agDocEdit('${id}', -1)`, (t.docs || []).length ? (t.docs || []).map((x, i) => { const ho = x.handoverId ? (state.handovers || []).find(h => h.id === x.handoverId) : null;
       return `<div class="px-4 py-2 border-b border-slate-100 last:border-0 flex items-center gap-3 text-sm flex-wrap"><span class="px-2 py-0.5 rounded-full bg-slate-100 text-[11px] font-semibold text-slate-600">${esc(x.kind || 'Document')}</span><span class="flex-1 min-w-0 truncate ${ed ? 'cursor-pointer hover:text-brand-700' : ''}" ${ed ? `onclick="agDocEdit('${id}', ${i})"` : ''}>${esc(x.title || (ho ? 'Handover ' + (ho.referenceNumber || '') : 'Document'))}${x.date ? ' <span class="text-slate-400">· ' + vDate(x.date) + '</span>' : ''}</span>
         ${ho ? `<button onclick="closeModal(); goTo('handovers'); openHoDetail('${ho.id}')" class="text-xs font-semibold text-brand-600 hover:underline">Open handover</button>` : ''}${x.link ? `<a href="${esc(x.link)}" target="_blank" rel="noopener" class="text-xs font-semibold text-brand-600 hover:underline">Open link</a>` : ''}${x.fileId ? `<button onclick="agOpenDocFile('${id}', ${i})" class="text-xs font-semibold text-brand-600 hover:underline">📎 View file</button>` : ''}</div>`; }).join('')
@@ -13604,7 +13605,7 @@ function openDocEdit(id, k, torK){
       vSec('EXCO') + vGrid(2, t.fields.slice(3).map(f => docField(f, x)).join('')) + vSec('File')
      : vSec(t.label + ' details') + vGrid(2, t.fields.map(f => docField(f, x)).join('')) +
     vSec('Summary and file') + vGrid(2, vTa(k === 'minutes' ? 'Summary of discussion' : 'Summary', 'summary', d ? d.summary : '', { span:'sm:col-span-2', rows:3 }))) +
-    (k === 'agreement' ? (d && d.link && vSafeUrl(d.link) ? `<div class="text-[11px] text-slate-400 mt-2">Saved earlier as a link: ${vLink(d.link, 'open')}</div>` : '') + agFileRow(d) : `<div class="mt-3.5"><label class="${VEH_LBL}">File</label>${attRow('docfile', d && d.docFile, 'Attach the file', d && d.link)}</div>`) +
+    (k === 'agreement' ? (d && d.link && vSafeUrl(d.link) ? `<div class="text-[11px] text-slate-400 mt-2">Saved earlier as a link: ${vLink(d.link, 'open')}</div>` : '') + agFileRow(d) : `<div class="mt-3.5"><label class="${VEH_LBL}">File</label>${attRow('docfile', d && d.docFile, 'Add link to the file', d && d.link)}</div>`) +
     vFoot(d ? 'Save' : 'Register', `saveDoc('${id || ''}', '${k}')`, d && canManageInventory() ? `deleteDoc('${id}')` : ''), true);
 }
 async function saveDoc(id, k){
@@ -14612,7 +14613,7 @@ let baSlipAtt = null;
 function openBaClose(id){
   const r = baById(id); if(!r || !baCanEdit(r)) return; baSlipAtt = null;
   const t = baTotals(r), settled = r.status === 'Settled', bal = Math.max(0, t.balance);
-  openModal(settled ? 'Attach balance slip' : 'Mark as settled — balance slip', vFormOpen +
+  openModal(settled ? 'Add link to balance slip' : 'Mark as settled — balance slip', vFormOpen +
     `<div class="rounded-lg bg-slate-50 px-4 py-3 mb-4 grid grid-cols-3 gap-3 text-sm"><div><div class="text-[11px] text-slate-500">Received</div><b class="num">${vMoney(t.received)}</b></div><div><div class="text-[11px] text-slate-500">Spent</div><b class="num">${vMoney(t.spent)}</b></div><div><div class="text-[11px] text-slate-500">Balance to return</div><b class="num ${t.balance < 0 ? 'text-rose-600' : ''}">${vMoney(t.balance)}</b></div></div>` +
     (t.pending ? `<div class="rounded-lg bg-amber-50 text-amber-800 text-sm px-4 py-2.5 mb-4">${t.pending} payment${t.pending === 1 ? ' is' : 's are'} still without an invoice.</div>` : '') +
     (t.balance < 0 ? `<div class="rounded-lg bg-rose-50 text-rose-700 text-sm px-4 py-2.5 mb-4">More was spent than received — the balance is negative, so nothing is returned.</div>` : '') +
@@ -14629,7 +14630,7 @@ async function baSlipChosen(input){
 async function saveBaClose(id){
   const r = baById(id); if(!r || !baCanEdit(r)) return; const o = vehFormObj(document.getElementById('vform')), amt = pcRound(Math.max(0, vNum(o.amount)));
   if(!o.date) return vFail('Enter the date the balance was returned.');
-  if(amt > 0 && !(baSlipAtt && baSlipAtt.pages)) return vFail('Attach the balance slip.');
+  if(amt > 0 && !(baSlipAtt && baSlipAtt.pages)) return vFail('Add link to the balance slip.');
   const btn = document.getElementById('vf-save'); if(btn) btn.disabled = true;
   const by = authUser ? authUser.name : '', old = r.slip && r.slip.fileId;
   let slip = { date:o.date, amount:amt, ref:String(o.ref || '').trim(), by, at:Date.now() };
@@ -15160,7 +15161,7 @@ async function clSetComplete(locId, week, on){ const sh = await clEnsureSheet(lo
 function openClLink(locId, week){
   const sh = clSheet(locId, week);
   openModal('Signed checklist — ' + ((getLocation(locId) || {}).name || ''), vFormOpen + `<p class="text-sm text-slate-500 mb-4">Week of ${clWeekLabel(week)}. Attach the scanned or photographed signed checklist.</p>` +
-    `<label class="${VEH_LBL}">Signed checklist</label>${trAttRow('cl', sh && sh.docFile && sh.docFile.fileId ? sh.docFile : null, 'Attach the signed checklist')}` +
+    `<label class="${VEH_LBL}">Signed checklist</label>${trAttRow('cl', sh && sh.docFile && sh.docFile.fileId ? sh.docFile : null, 'Add link to the signed checklist')}` +
     `${sh && sh.docUrl && vSafeUrl(sh.docUrl) ? `<div class="text-[11px] text-slate-400 mt-1">Saved earlier as a link: ${vLink(sh.docUrl, 'open')}</div>` : ''}<div class="mt-3.5">${vTa('Note', 'notes', sh ? sh.notes : '', { rows:2 })}</div>` +
     `<label class="mt-4 flex items-start gap-2.5 text-sm text-slate-700 cursor-pointer"><input type="checkbox" id="cl-complete" checked class="mt-1"><span><span class="font-semibold">Mark the week as completed</span><span class="block text-xs text-slate-400">The checklist is done and signed for this week.</span></span></label>` +
     vFoot('Save', `saveClLink('${esc(locId)}', '${week}')`));
@@ -15907,7 +15908,7 @@ function openTravelForm(id, scope){
   const prs = vehReqPRs(), pcs = state.pettyCash.slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
   openModal((t ? 'Edit ' : 'New ') + TR_SCOPES[scope].one + ' request', vFormOpen + `
     <datalist id="tr-people">${people}</datalist><datalist id="tr-countries">${trCountryOpts(scope)}</datalist><datalist id="tr-locations">${trLocationOpts(scope, country)}</datalist>
-    <div class="rounded-lg border border-dashed border-brand-300 bg-brand-50 px-4 py-3 mb-4"><label class="${VEH_LBL}">Signed travel request form</label>${attRow('form', t && t.formFile, 'Attach the signed travel request form', t && t.formUrl)}<div class="text-[11px] text-slate-500 mt-1">Attach it first — the details on the form are filled in below for you to check.</div></div>
+    <div class="rounded-lg border border-dashed border-brand-300 bg-brand-50 px-4 py-3 mb-4"><label class="${VEH_LBL}">Signed travel request form</label>${attRow('form', t && t.formFile, 'Add link to the signed travel request form', t && t.formUrl)}<div class="text-[11px] text-slate-500 mt-1">Attach it first — the details on the form are filled in below for you to check.</div></div>
     ${vSec('Travel request')}
     ${vGrid(3, vS('Travel', 'scope', [['local', 'Local'], ['foreign', 'Foreign']], scope, null, { attrs:' onchange="trScopeRates(this.value)"' }) + vF('Form number', 'formNumber', t ? t.formNumber : trNextFormNo(), 'text', { attrs:' placeholder="FDC/TRF/' + vToday().slice(0, 4) + '/1"' }) + vF('Form date', 'formDate', t ? t.formDate : vToday(), 'date'))}
     <div class="mt-3.5">${vGrid(2, vF('Destination', 'destination', t ? t.destination : '', 'text', { req:1, span:'sm:col-span-2', attrs:' onchange="trDestChanged()" placeholder="K.Dhiffushi, Adh.Dhangethi & Adh.Omadhoo"' }) +
@@ -15938,8 +15939,8 @@ function openTravelForm(id, scope){
       ${vGrid(2, vF('Memo number', 'dsa.memoNo', d.memoNo || trNextMemoNo(), 'text') + vF('Memo date', 'dsa.memoDate', d.memoDate || vToday(), 'date') +
         vF('From', 'dsa.memoFrom', d.memoFrom != null ? d.memoFrom : S.memoFrom) + vF('To', 'dsa.memoTo', d.memoTo != null ? d.memoTo : S.memoTo) + vF('CC', 'dsa.memoCc', d.memoCc != null ? d.memoCc : S.memoCc) + '<div></div>' +
         vF('Signed by (name)', 'dsa.signName', d.signName != null ? d.signName : S.signName, 'text', { attrs:' list="tr-people"' }) + vF('Signatory designation', 'dsa.signDesig', d.signDesig != null ? d.signDesig : S.signDesig))}
-      <div class="mt-3.5"><label class="${VEH_LBL}">Signed memo</label>${attRow('memo', t && t.memoFile, 'Attach the signed memo', d.memoUrl)}</div>
-      <div class="mt-3.5"><label class="${VEH_LBL}">DSA payment slip <span class="font-normal text-slate-400">(confirms the DSA was paid)</span></label>${trAttRow('slip', t && t.slipFile, 'Attach the payment slip')}</div>
+      <div class="mt-3.5"><label class="${VEH_LBL}">Signed memo</label>${attRow('memo', t && t.memoFile, 'Add link to the signed memo', d.memoUrl)}</div>
+      <div class="mt-3.5"><label class="${VEH_LBL}">DSA payment slip <span class="font-normal text-slate-400">(confirms the DSA was paid)</span></label>${trAttRow('slip', t && t.slipFile, 'Add link to the payment slip')}</div>
     </div>
     ${vFoot(t ? 'Save changes' : 'Save request', `saveTravel('${t ? t.id : ''}')`, t && canManageInventory() ? `deleteTravel('${t.id}')` : '')}`, true);
   if(!t) trApplyRate(); else trDsaPreview();
@@ -18189,7 +18190,8 @@ function dashboardModuleSummary(){
   nav.forEach((n, i) => { if(n.section){ cur = n.section; return; } order[n.id] = i; sect[n.id] = cur; });
   const tabOf = h => (/goTo\('([^']+)'\)/.exec(h) || [])[1] || '';
   const list = cards.map((h, i) => ({ h, t:tabOf(h), i })).sort((a, b) => (order[a.t] ?? 999) - (order[b.t] ?? 999) || a.i - b.i), groups = [];
-  list.forEach(c => { const g = sect[c.t] || 'Other'; if(!groups.length || groups[groups.length - 1].g !== g) groups.push({ g, items:[] }); groups[groups.length - 1].items.push(c.h); });
+  list.forEach(c => { const g = sect[c.t] || 'Other'; if(g === 'Fleet') return;   // Fleet is kept off the dashboard
+    if(!groups.length || groups[groups.length - 1].g !== g) groups.push({ g, items:[] }); groups[groups.length - 1].items.push(c.h); });
   return groups.map(g => `<div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mt-5 mb-2.5 first:mt-0">${esc(g.g)}</div><div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">${g.items.join('')}</div>`).join('');
 }
 
@@ -21698,7 +21700,7 @@ async function prQuotePick(input){
 }
 async function prReadQuote(btn){
   if(!AI_READ_URL){ toast('The AI reader is not set up yet.', true); return; }
-  if(!prQuoteAtt){ toast('Attach the quotation first.', true); return; }
+  if(!prQuoteAtt){ toast('Add link to the quotation first.', true); return; }
   const att = prQuoteAtt, label = btn.innerHTML; btn.disabled = true; btn.textContent = 'Reading…';
   try{
     const files = att.pdf ? [{ type:'application/pdf', data:fuelB64(att.bytes) }] : att.pages.map(pg => ({ type:'image/jpeg', data:String(pg.jpeg).split(',')[1] }));
@@ -21855,12 +21857,12 @@ function openPurchaseRequisitionForm(id){ prReadApprovals = null;
     <details class="pr-more mb-4" ${editing && ((editing.files && Object.keys(editing.files).length) || editing.prUrl || editing.poUrl) ? 'open' : ''}>
     <summary class="cursor-pointer select-none text-sm font-semibold text-brand-600 hover:underline mb-3 list-none">＋ Documents (optional) — PR, PO, DO, invoice, TOR and others</summary>
     <div class="text-xs font-semibold text-slate-600 mb-2">Documents <span class="font-normal text-slate-400">(optional — attach PDFs or photos)</span></div>
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3 mb-3">${PR_DOCS.map(([k, label, f]) => `<div><label class="block text-xs font-semibold text-slate-600 mb-1">${label}</label>${attRow('pr-' + k, ((editing && editing.files) || {})[k], 'Attach the ' + label.toLowerCase(), editing && editing[f])}</div>`).join('')}</div>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3 mb-3">${PR_DOCS.map(([k, label, f]) => `<div><label class="block text-xs font-semibold text-slate-600 mb-1">${label}</label>${attRow('pr-' + k, ((editing && editing.files) || {})[k], 'Add link to the ' + label.toLowerCase(), editing && editing[f])}</div>`).join('')}</div>
     <div class="mb-5">
       <div class="text-xs font-semibold text-slate-600 mb-2">Other documents <span class="font-normal text-slate-400">(optional — give each one a name)</span></div>
       ${editing ? prOtherFilesHtml(editing, true) : ''}
       <datalist id="pr-link-names">${prKnownLinkNames().map(n => `<option value="${esc(n)}"></option>`).join('')}</datalist>
-      ${[0, 1, 2].map(i => `<div class="grid gap-2 items-start mb-2" style="grid-template-columns:11rem 1fr"><input id="pr-oname-${i}" list="pr-link-names" placeholder="Name, e.g. Quotation" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"><div class="-mt-2">${trAttRow('pr-o' + i, null, 'Attach the file')}</div></div>`).join('')}
+      ${[0, 1, 2].map(i => `<div class="grid gap-2 items-start mb-2" style="grid-template-columns:11rem 1fr"><input id="pr-oname-${i}" list="pr-link-names" placeholder="Name, e.g. Quotation" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"><div class="-mt-2">${trAttRow('pr-o' + i, null, 'Add link to the file')}</div></div>`).join('')}
     </div>
     </details>
     <div class="flex justify-between items-center gap-2.5">

@@ -2331,7 +2331,7 @@ const NAV_HUBS = [
   { key:'facil', label:'Facilities', icon:'bolt', sections:['Facilities', 'Maintenance'] },
   { key:'travel', label:'Travel', icon:'plane', sections:['Travel'] },
   { key:'finance', label:'Finance', icon:'cash', sections:['Finance'] },
-  { key:'archive', label:'Archive', icon:'folder', sections:['Fleet'] },
+  { key:'archive', label:'Archive', icon:'folder', sections:['Fleet'], hidden:true },
   { key:'settings', label:'Settings', icon:'admin', sections:['Settings'] }
 ];
 function navStruct(){
@@ -2339,7 +2339,7 @@ function navStruct(){
   nav.forEach(n => { if(n.section){ groups.push({ name:n.section, items:[] }); return; } if(!groups.length) groups.push({ name:null, items:[] }); groups[groups.length - 1].items.push(n); });
   const hubs = NAV_HUBS.map(h => Object.assign({}, h, { groups:[] }));
   groups.forEach(g => { let h = hubs.find(x => x.sections.includes(g.name)); if(!h){ h = { key:'x-' + g.name, label:g.name, icon:'folder', sections:[g.name], groups:[] }; hubs.splice(hubs.length - 1, 0, h); } h.groups.push(g); });
-  return hubs.filter(h => h.groups.some(g => g.items.length));
+  return hubs.filter(h => !h.hidden && h.groups.some(g => g.items.length));
 }
 function navPickHub(key){ ui.navHub = key; renderNav(); }
 function renderNav(){
@@ -3202,7 +3202,7 @@ document.addEventListener('paste', e => {
 const attHas = f => !!(f && f.fileId);
 function attView(file, url, label){
   const a = attHas(file) ? `<button type="button" onclick="event.stopPropagation(); agOpenFile('${esc(file.fileId)}', '${esc(String(label || 'Document').replace(/'/g, ''))}', null)" class="text-brand-600 font-semibold hover:underline text-left">📎 ${esc(file.fileName || label || 'Document')}</button>` : '';
-  const d = attHas(file) ? `<button type="button" title="Download as PDF" onclick="event.stopPropagation(); attPdfGo('${esc(file.fileId)}', 'download', '${esc(String(label || 'Document').replace(/'/g, ''))}', this)" class="text-slate-500 hover:text-brand-600 font-semibold">⬇ PDF</button>` : '';
+  const d = attHas(file) && !lkIs(file.fileId) ? `<button type="button" title="Download as PDF" onclick="event.stopPropagation(); attPdfGo('${esc(file.fileId)}', 'download', '${esc(String(label || 'Document').replace(/'/g, ''))}', this)" class="text-slate-500 hover:text-brand-600 font-semibold">⬇ PDF</button>` : '';
   const l = url && vSafeUrl(url) ? vLink(url, a ? 'Earlier link' : (label || 'Open')) : '';
   return [a + (d ? ' ' + d : ''), l].filter(Boolean).join(' · ');
 }
@@ -3226,7 +3226,7 @@ function vehStatFieldset(s, x){
       vS('Duration', k + '.duration', VEH_DURATIONS, x.duration || '', null, { attrs:' data-dur onchange="vehDurChanged(this)"' }) +
       vF('Expiry date', k + '.expiry', x.expiry, 'date', { attrs:' data-dur-end onchange="vehDurChanged(this)"' }))}
     <div class="h-3.5"></div>
-    ${vGrid(3, vF('Cost (' + esc(vehSettings.currency) + ')', k + '.cost', x.cost, 'number') + `<div class="sm:col-span-2"><label class="${VEH_LBL}">Document</label>${attRow('vd-' + k, x.docFile, 'Attach the document (PDF or photo)', x.docUrl)}</div>`)}
+    ${vGrid(3, vF('Cost (' + esc(vehSettings.currency) + ')', k + '.cost', x.cost, 'number') + `<div class="sm:col-span-2"><label class="${VEH_LBL}">Document</label>${attRow('vd-' + k, x.docFile, 'Attach the document', x.docUrl)}</div>`)}
     <div class="text-[11.5px] text-slate-400 mt-2.5">A reminder shows ${vehSettings.remindDays} days before expiry and again once it has expired.</div></fieldset>`;
 }
 function vehDurChanged(el){
@@ -3249,7 +3249,7 @@ function vehicleFormHtml(v){
       vF('Odometer (km / hrs)', 'mileage', v.mileage, 'number'))}
     ${vSec('Statutory documents')}
         <fieldset class="border border-slate-200 rounded-lg p-4 mb-3.5"><legend class="px-1.5 text-xs font-semibold text-slate-600">Vehicle registry</legend>
-      ${vGrid(3, vF('Registration date', 'registry.date', reg.date, 'date') + vF('Registered owner', 'registry.owner', reg.owner) + vF('Certificate no.', 'registry.certNo', reg.certNo) + `<div class="sm:col-span-3"><label class="${VEH_LBL}">Registry document</label>${attRow('vd-registry', reg.docFile, 'Attach the registry certificate (PDF or photo)', reg.docUrl)}</div>`)}</fieldset>
+      ${vGrid(3, vF('Registration date', 'registry.date', reg.date, 'date') + vF('Registered owner', 'registry.owner', reg.owner) + vF('Certificate no.', 'registry.certNo', reg.certNo) + `<div class="sm:col-span-3"><label class="${VEH_LBL}">Registry document</label>${attRow('vd-registry', reg.docFile, 'Attach the registry certificate', reg.docUrl)}</div>`)}</fieldset>
     ${VEH_STATUTORY.map(s => vehStatFieldset(s, v[s.key] || {})).join('')}
     ${vSec('Notes')}${vTa('', 'notes', v.notes, { ph:'Any other information' })}
     ${vFoot(v.id ? 'Save changes' : 'Add vehicle', `saveVehicleForm('${v.id || ''}')`, v.id && canManageInventory() ? `vehConfirmDelete('${v.id}')` : '')}`;
@@ -3429,7 +3429,7 @@ function openVehReqForm(id, preset){
     vS('Fuel type', 'fuelType', VEH_FUELS, r.fuelType, 'Select…', { req:1 }) +
     `<div><label class="${VEH_LBL}"><span id="veh-ref-lbl">${r.kind === 'PR' ? 'PR no.' : 'Petty cash no.'}</span>${vReqStar}</label><input name="refNo" value="${esc(r.refNo || '')}" class="${VEH_FIELD}"></div>` +
     vF('Date', 'date', r.date, 'date', { req:1 }) + vF('Total value (' + esc(vehSettings.currency) + ')', 'amount', r.amount, 'number', { req:1 }) + vF('Total litres', 'litres', r.litres, 'number', { req:1 }) +
-    `<div><label class="${VEH_LBL}">Document</label>${attRow('vdoc', r.docFile, 'Attach the PR / voucher (PDF or photo)', r.docUrl)}</div>` + vTa('Notes', 'notes', r.notes, { span:'sm:col-span-2', rows:2 }) +
+    `<div><label class="${VEH_LBL}">Document</label>${attRow('vdoc', r.docFile, 'Add link to the PR / voucher', r.docUrl)}</div>` + vTa('Notes', 'notes', r.notes, { span:'sm:col-span-2', rows:2 }) +
     (id ? `<div class="sm:col-span-2 text-xs text-slate-500">Used so far: <b>${vMoney(used)}</b> / <b>${vFmtL(vReqUsedL(r))}</b> · Balance: <b>${vMoney(vReqBalance(r))}</b>${vHasL(r) ? ' / <b>' + vFmtL(vReqBalanceL(r)) + '</b>' : ''}</div>
       <label class="sm:col-span-2 flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" name="closed" ${r.closed ? 'checked' : ''}> Close this requisition (no more fuel can be charged to it)</label>`
       : '<div class="sm:col-span-2 text-xs text-slate-500">Each fuel entry charged to this requisition is deducted from the total value and the total litres. When either balance runs out, add a new requisition for the vehicle.</div>')) +
@@ -3509,7 +3509,7 @@ function openVehFuelForm(id){
       vS('Charge to', 'fundType', VEH_FUND_TYPES, r.fundType || 'PR', null, { attrs:' onchange="vehRefreshReqSelect()"' }) +
       `<div><label class="${VEH_LBL}">Requisition</label><select name="requisitionId" class="${VEH_FIELD} bg-white" onchange="vehUpdateReqInfo()"></select></div>` +
       `<div class="sm:col-span-2" id="veh-req-info"></div><div class="sm:col-span-2"><label class="${VEH_LBL}" id="veh-po-lbl">PO no.</label><input name="poNo" value="${esc(r.poNo || r.ref || '')}" class="${VEH_FIELD}"></div>` +
-      `<div class="sm:col-span-2 ${(r.fundType || 'PR') === 'PR' ? '' : 'hidden'}" id="veh-fuel-att"><div class="text-[11px] text-slate-400 mt-1">In the order they come: the PO is issued, the vehicle is fuelled and the vendor gives the delivery note, then the invoice is mailed later — add it when it arrives (Edit).</div>${fuelAttRow('poFile', r.poFile, 'Attach the PO (PDF or photo)', '1 · Purchase order', 'issued before fuelling')}${fuelAttRow('deliveryFile', r.deliveryFile, 'Attach the delivery note (PDF or photo)', '2 · Delivery note', 'from the vendor, after fuelling')}${fuelAttRow('invoiceFile', r.invoiceFile, 'Attach the invoice (PDF or photo)', '3 · Invoice', 'mailed by the vendor later')}${AI_READ_URL ? `<div class="mt-2"><button type="button" onclick="fuelReadInvoice(this)" class="text-xs font-semibold text-brand-600 hover:underline">✨ Read the attached invoice with AI</button> <span class="text-[11px] text-slate-400">Fills the empty fields only. Check them before saving.</span></div>` : ''}</div>`)}</fieldset>` +
+      `<div class="sm:col-span-2 ${(r.fundType || 'PR') === 'PR' ? '' : 'hidden'}" id="veh-fuel-att"><div class="text-[11px] text-slate-400 mt-1">In the order they come: the PO is issued, the vehicle is fuelled and the vendor gives the delivery note, then the invoice is mailed later — add it when it arrives (Edit).</div>${fuelAttRow('poFile', r.poFile, 'Attach the PO', '1 · Purchase order', 'issued before fuelling')}${fuelAttRow('deliveryFile', r.deliveryFile, 'Attach the delivery note', '2 · Delivery note', 'from the vendor, after fuelling')}${fuelAttRow('invoiceFile', r.invoiceFile, 'Add link to the invoice', '3 · Invoice', 'mailed by the vendor later')}${AI_READ_URL ? `<div class="mt-2"><button type="button" onclick="fuelReadInvoice(this)" class="text-xs font-semibold text-brand-600 hover:underline">✨ Read the attached invoice with AI</button> <span class="text-[11px] text-slate-400">Fills the empty fields only. Check them before saving.</span></div>` : ''}</div>`)}</fieldset>` +
     vF('Litres', 'litres', r.litres, 'number', { req:1, attrs:' oninput="vehFuelCalc()"' }) + vF('Rate per litre (' + esc(vehSettings.currency) + ')', 'rate', r.rate, 'number', { attrs:' oninput="vehFuelCalc()"' }) +
     vF('Total cost (' + esc(vehSettings.currency) + ')', 'total', r.total, 'number', { req:1, attrs:' oninput="vehUpdateReqInfo()"' }) + vF('Odometer (km / hrs)', 'odometer', r.odometer, 'number') +
     vF('Fuel station', 'station', r.station) + vF('Delivery note no.', 'ref', r.poNo ? r.ref : '') +
@@ -3550,9 +3550,9 @@ function fuelApplyInvoice(f, d){
 // fuel attachments (delivery note and invoice, for PR-funded fuel): picked in the form, saved with the entry
 let fuelAtt = {};
 function fuelAttRow(k, f, label, step, when){ delete fuelAtt[k];
-  return `${step ? `<div class="mt-3 text-xs font-semibold text-slate-600">${esc(step)} <span class="font-normal text-slate-400">— ${esc(when || '')}</span>${f && f.fileId ? ' <span class="text-emerald-600">✓</span>' : ''}</div>` : ''}<div class="mt-1 rounded-lg border border-dashed border-slate-300 px-3.5 py-2.5 text-sm flex items-center gap-3 flex-wrap"><label class="font-semibold text-brand-600 hover:underline cursor-pointer"><input type="file" accept="application/pdf,image/*" multiple class="hidden" onchange="fuelAttPick(this, '${k}')"><span id="fuel-att-act-${k}">${f && f.fileId ? 'Replace the attached file' : '📎 ' + label}</span></label><span id="fuel-att-info-${k}" class="text-xs text-slate-500">${f && f.fileId ? '📎 ' + esc(f.fileName || 'File') + ' kept' : ''}</span></div>`; }
+  return `${step ? `<div class="mt-3 text-xs font-semibold text-slate-600">${esc(step)} <span class="font-normal text-slate-400">— ${esc(when || '')}</span>${f && f.fileId ? ' <span class="text-emerald-600">✓</span>' : ''}</div>` : ''}<div class="mt-1 rounded-lg border border-dashed border-slate-300 px-3.5 py-2.5 text-sm flex items-center gap-3 flex-wrap"><label class="font-semibold text-brand-600 hover:underline cursor-pointer"><input type="file" accept="application/pdf,image/*" multiple class="hidden" onchange="fuelAttPick(this, '${k}')"><span id="fuel-att-act-${k}">${f && f.fileId ? 'Change the link' : '📎 ' + label}</span></label><span id="fuel-att-info-${k}" class="text-xs text-slate-500">${f && f.fileId ? '📎 ' + esc(f.fileName || 'File') + ' kept' : ''}</span></div>`; }
 async function fuelAttPick(input, k){ const files = [...input.files]; input.value = ''; if(!files.length) return; const info = document.getElementById('fuel-att-info-' + k); info.textContent = 'Preparing…';
-  try{ fuelAtt[k] = await agPrepare(files); info.textContent = '📎 ' + agAttText(fuelAtt[k]) + ' (saved when you press Save)'; document.getElementById('fuel-att-act-' + k).textContent = 'Replace file'; attReadInto(k === 'invoiceFile' ? 'vfuel' : 'vfuel-dn', files[0], info); }
+  try{ fuelAtt[k] = await agPrepare(files); info.textContent = '📎 ' + agAttText(fuelAtt[k]) + ' (saved when you press Save)'; document.getElementById('fuel-att-act-' + k).textContent = 'Change link'; attReadInto(k === 'invoiceFile' ? 'vfuel' : 'vfuel-dn', files[0], info); }
   catch(e){ delete fuelAtt[k]; info.textContent = 'Could not attach: ' + (e && e.message ? e.message : e); } }
 const fuelFileLink = (f, label) => f && f.fileId ? `<button type="button" onclick="agOpenFile('${esc(f.fileId)}', '${esc(label)}', null)" class="text-brand-600 font-semibold hover:underline">📎 ${esc(f.fileName || label)}</button>` : '—';
 function vehRefreshReqSelect(pick){
@@ -3618,13 +3618,13 @@ function openVehServiceForm(id, kind){
   const vehSel = `<div class="sm:col-span-2"><label class="${VEH_LBL}">Vehicle${vReqStar}</label><select name="vehicleId" class="${VEH_FIELD} bg-white"><option value="">Select vehicle…</option>${vSorted().map(v => `<option value="${esc(v.id)}" ${v.id === r.vehicleId ? 'selected' : ''}>${esc(v.plate)}${vName(v) ? ' — ' + esc(vName(v)) : ''}</option>`).join('')}</select></div>`;
   const body = kind === 'periodic'
     ? vGrid(2, vehSel + vF('Service date', 'date', r.date, 'date', { req:1 }) + vS('Service type', 'serviceType', VEH_SERVICE_TYPES, r.serviceType || r.type) + vF('Odometer (km / hrs)', 'odometer', r.odometer, 'number') + vF('Workshop / vendor', 'vendor', r.vendor) +
-        vF('Cost (' + esc(vehSettings.currency) + ')', 'cost', r.cost, 'number') + `<div><label class="${VEH_LBL}">Invoice</label>${attRow('vdoc', r.docFile, 'Attach the invoice (PDF or photo)', r.docUrl)}</div>` + vF('Next service date', 'nextDate', r.nextDate, 'date') + vF('Next service odometer', 'nextOdometer', r.nextOdometer, 'number') + vTa('Work done / notes', 'notes', r.notes, { span:'sm:col-span-2' }))
+        vF('Cost (' + esc(vehSettings.currency) + ')', 'cost', r.cost, 'number') + `<div><label class="${VEH_LBL}">Invoice</label>${attRow('vdoc', r.docFile, 'Add link to the invoice', r.docUrl)}</div>` + vF('Next service date', 'nextDate', r.nextDate, 'date') + vF('Next service odometer', 'nextOdometer', r.nextOdometer, 'number') + vTa('Work done / notes', 'notes', r.notes, { span:'sm:col-span-2' }))
     : vGrid(2, vehSel + vF('Date of the issue', 'date', r.date, 'date', { req:1 }) + vS('Status', 'status', VEH_ISSUE_STATUSES, r.status || 'Open') + vTa('Issue', 'issue', r.issue, { span:'sm:col-span-2', req:1, ph:'Describe what happened / what is wrong' }) +
         vF('Reported by', 'reportedBy', r.reportedBy || (authUser ? authUser.name : '')) + vF('Resolved date', 'resolvedDate', r.resolvedDate, 'date') + vF('Workshop / vendor', 'vendor', r.vendor) + vF('Repair cost (' + esc(vehSettings.currency) + ')', 'cost', r.cost, 'number') +
         `<div class="sm:col-span-2"><label class="${VEH_LBL}">Photos of the condition / damage <span class="font-normal text-slate-400">(optional — several at once, each with a caption)</span></label>
           <div id="ir-photos" class="mt-2 grid grid-cols-2 sm:grid-cols-3 gap-3"></div>
           <div class="mt-2 rounded-lg border border-dashed border-slate-300 px-3.5 py-2.5 text-sm flex items-center gap-3 flex-wrap"><label class="font-semibold text-brand-600 hover:underline cursor-pointer"><input type="file" accept="image/*" multiple class="hidden" onchange="irPhotoPick(this)">📷 Add photos</label><span id="ir-photo-info" class="text-xs text-slate-500"></span></div></div>` +
-        `<div class="sm:col-span-2"><label class="${VEH_LBL}">Report / invoice</label>${attRow('vdoc', r.docFile, 'Attach the report or invoice (PDF or photo)', r.docUrl)}</div>` + vTa('Action taken', 'notes', r.notes, { span:'sm:col-span-2' })) + irFormFields(r);
+        `<div class="sm:col-span-2"><label class="${VEH_LBL}">Report / invoice</label>${attRow('vdoc', r.docFile, 'Add link to the report or invoice', r.docUrl)}</div>` + vTa('Action taken', 'notes', r.notes, { span:'sm:col-span-2' })) + irFormFields(r);
   openModal(id ? 'Edit ' + (kind === 'periodic' ? 'periodic service' : 'incidental issue') : (kind === 'periodic' ? 'Periodic service' : 'Incidental issue'), vFormOpen + body + vFoot(id ? 'Save changes' : 'Save record', `saveVehService('${id || ''}','${kind}')`, id && canManageInventory() ? `vehConfirmDeleteService('${id}')` : ''), true);
   if(kind === 'incident'){ irPh = { keep:((r && r.photos) || []).filter(x => x && x.fileId).map(x => Object.assign({}, x)), add:[], drop:[] }; setTimeout(irPhotoRender, 0); } else irPh = null;
 }
@@ -3975,7 +3975,7 @@ function irSignedBox(r, admin){
       <span id="ir-signed-info" class="flex items-center gap-3 flex-wrap">${f ? `<span class="text-emerald-700 font-semibold">✓ ${esc(f.fileName || 'Signed copy')}</span>
         <button type="button" onclick="attPdfGo('${esc(f.fileId)}', 'open', '${nm}', this)" class="text-brand-600 font-semibold hover:underline">View</button>
         <button type="button" onclick="attPdfGo('${esc(f.fileId)}', 'download', '${nm}', this)" class="text-slate-500 hover:text-brand-600 font-semibold">⬇ PDF</button>` : '<span class="text-slate-400">Not attached yet</span>'}
-      ${admin ? `<label class="font-semibold text-brand-600 hover:underline cursor-pointer"><input type="file" accept="application/pdf,image/*" multiple class="hidden" onchange="irSignedPick(this, '${r.id}')">${f ? 'Replace' : '📎 Attach signed report'}</label>${f ? `<button type="button" onclick="irSignedRemove('${r.id}')" class="text-rose-600 font-semibold hover:underline">Remove</button>` : ''}` : ''}</span></div>
+      ${admin ? `<label class="font-semibold text-brand-600 hover:underline cursor-pointer"><input type="file" accept="application/pdf,image/*" multiple class="hidden" onchange="irSignedPick(this, '${r.id}')">${f ? 'Replace' : '🔗 Add link to signed report'}</label>${f ? `<button type="button" onclick="irSignedRemove('${r.id}')" class="text-rose-600 font-semibold hover:underline">Remove</button>` : ''}` : ''}</span></div>
     ${admin ? '<div class="text-[11px] text-slate-400 mt-1.5">The scanned PDF or photos of the printed report after it is signed.</div>' : ''}</div>`;
 }
 async function irSignedPick(input, id){
@@ -4649,7 +4649,7 @@ function openPcDetails(id){
   const dl = vDl([['Voucher no.', `<b>${esc(r.number)}</b>`, 1], ['Date', vDate(r.date)], [fund && fund.id === PC_FUEL_ID ? 'Fund' : 'Location', fund ? fund.name : '(removed location)'], ['Department', r.department],
     ['Requester', `${esc(rq.name || '—')}${rq.designation ? `<div class="text-xs text-slate-400">${esc(rq.designation)}</div>` : ''}`, 1], ['HOD', `${esc(hod.name || '—')}${hod.designation ? `<div class="text-xs text-slate-400">${esc(hod.designation)}</div>` : ''}`, 1],
     ['Petty Cash Custodian', cus.name || 'Not assigned'], ['Category', r.category || '—'], ['Cash received by', `${esc(pcCashReceiver(r).name || '—')}${pcCashReceiver(r).designation ? `<div class="text-xs text-slate-400">${esc(pcCashReceiver(r).designation)}</div>` : ''}`, 1], ['Signed form', ([r.formFile && r.formFile.fileId ? `<button type="button" onclick="pcOpenForm('${esc(r.id)}')" class="text-brand-600 font-semibold hover:underline">📎 Open the signed form</button>` : '', r.formLink && vSafeUrl(r.formLink) ? `<a href="${esc(vSafeUrl(r.formLink))}" target="_blank" rel="noopener" class="text-brand-600 hover:underline">${r.formFile && r.formFile.fileId ? 'Link' : 'Open the signed form'} ↗</a>` : ''].filter(Boolean).join(' · ') || '<span class="text-slate-400">—</span>') +
-      (!amIViewer() && pcCanEdit(r) && !pcInClosed(r) ? `<label class="block mt-1.5 text-xs font-semibold text-brand-600 hover:underline cursor-pointer w-max"><input type="file" accept="application/pdf,image/*" multiple class="hidden" onchange="pcDetailsAttachForm(this, '${esc(r.id)}')">${r.formFile && r.formFile.fileId ? '↻ Replace the signed form' : '📎 Attach the signed form'}</label><div id="pc-dform-st" class="text-xs text-slate-400 mt-1"></div>` : ''), 1]]);
+      (!amIViewer() && pcCanEdit(r) && !pcInClosed(r) ? `<label class="block mt-1.5 text-xs font-semibold text-brand-600 hover:underline cursor-pointer w-max"><input type="file" accept="application/pdf,image/*" multiple class="hidden" onchange="pcDetailsAttachForm(this, '${esc(r.id)}')">${r.formFile && r.formFile.fileId ? '↻ Change the signed form link' : '🔗 Add link to the signed form'}</label><div id="pc-dform-st" class="text-xs text-slate-400 mt-1"></div>` : ''), 1]]);
   const itemsHtml = items.length ? `<div class="overflow-x-auto"><table class="w-full text-xs"><thead><tr class="text-left text-slate-400"><th class="py-1.5 pr-3 font-semibold">Item / service</th><th class="py-1.5 pr-3 font-semibold">Description</th><th class="py-1.5 pr-3 font-semibold text-right">Qty</th><th class="py-1.5 pr-3 font-semibold text-right">Price</th><th class="py-1.5 font-semibold text-right">Total</th></tr></thead><tbody>${items.map(i => `<tr class="border-t border-slate-100"><td class="py-1.5 pr-3 text-slate-800">${esc(i.name)}</td><td class="py-1.5 pr-3 text-slate-500">${esc(i.description || '')}</td><td class="py-1.5 pr-3 text-right num">${esc(String(i.qty))}</td><td class="py-1.5 pr-3 text-right num">${pcMoneyPlain(i.unitPrice)}</td><td class="py-1.5 text-right num">${pcMoneyPlain(pcItemTotal(i))}</td></tr>`).join('')}<tr class="border-t border-slate-200"><td colspan="4" class="py-2 text-right font-bold text-slate-700 pr-3">Requested total</td><td class="py-2 text-right num font-bold">${fmtMVR(pcTotal(r))}</td></tr></tbody></table></div>` : '<div class="text-sm text-slate-400">No items.</div>';
   const invHtml = inv.length ? inv.map((i, invIdx) => `<div class="flex items-start justify-between gap-3 py-2 border-t border-slate-100 first:border-0"><div class="min-w-0"><div class="text-sm font-semibold text-slate-800">${esc(i.supplier)}</div><div class="text-xs text-slate-500">${i.number ? 'Invoice ' + esc(i.number) + ' · ' : ''}${i.date ? vDate(i.date) : ''}${i.link && vSafeUrl(i.link) ? ` · <a href="${esc(vSafeUrl(i.link))}" target="_blank" rel="noopener" class="text-brand-600 hover:underline">Open document ↗</a>` : ''}${i.fileId ? ` · <button type="button" onclick="openPcInvoiceView('${id}', ${invIdx})" class="text-brand-600 hover:underline">📎 View file (${esc(String(i.filePages || 1))} page${(i.filePages || 1) === 1 ? '' : 's'})</button>` : ''}</div></div><div class="text-sm font-bold num whitespace-nowrap">${fmtMVR(i.amount)}</div></div>`).join('') + (inv.length > 1 ? `<div class="flex justify-between border-t border-slate-200 pt-2 text-sm font-bold"><span>Invoice total</span><span class="num">${fmtMVR(pcInvoiceTotal(r))}</span></div>` : '') : '<div class="text-sm text-slate-400">No invoice yet.</div>';
   const btn = 'px-4 py-2 rounded-lg text-sm font-semibold border border-slate-300 text-slate-700 hover:bg-slate-50';
@@ -5011,6 +5011,7 @@ const PC_FILES_COLLECTION = 'fdc_inventory_petty_cash_files', PC_FILE_MAX_CHARS 
 const pcFileCache = {}, pcAttach = {};                                  // pcAttach: files chosen in the open form, not saved yet
 let pcRowCounter = 0;
 async function pcFileSave(id, data){
+  if(lkIs(id)) return;
   // SharePoint on: photo / scan pages go to the SharePoint library; only a small pointer is kept in the database
   if(data && data.pages && data.pages.length && !data.sp && !/_c\d+$/.test(id) && spOn()){
     try{ const sp = await spPutPages(data); pcFileCache[id] = Object.assign({}, data, { sp }); if(firestoreDb) await firestoreDb.collection(PC_FILES_COLLECTION).doc(id).set({ id, voucher:data.voucher || '', name:data.name || '', sp, at:data.at || Date.now() }); return; }
@@ -5020,18 +5021,122 @@ async function pcFileSave(id, data){
 }
 // the stored record as it is (a SharePoint pointer is not downloaded)
 async function pcFileRaw(id){
+  if(lkIs(id)) return null;
   if(pcFileCache[id] && !pcFileCache[id].__hyd) return pcFileCache[id];
   if(!firestoreDb) return pcFileCache[id] || null;
   const snap = await firestoreDb.collection(PC_FILES_COLLECTION).doc(id).get(); return snap && snap.exists ? snap.data() : null;
 }
 async function pcFileLoad(id){
+  if(lkIs(id)) return null;
   if(pcFileCache[id] && !(pcFileCache[id].sp && !pcFileCache[id].pages && !pcFileCache[id].kind)) return pcFileCache[id];
   let m = pcFileCache[id] || null;
   if(!m){ if(!firestoreDb) return null; const snap = await firestoreDb.collection(PC_FILES_COLLECTION).doc(id).get(); if(!(snap && snap.exists)) return null; m = snap.data(); }
   if(m.sp && !m.pages && !m.kind){ pcFileCache[id] = await spHydrate(id, m); return pcFileCache[id]; }
   pcFileCache[id] = m; return m;
 }
-async function pcFileDelete(id){ delete pcFileCache[id]; if(firestoreDb){ try{ await firestoreDb.collection(PC_FILES_COLLECTION).doc(id).delete(); }catch(e){} } }
+async function pcFileDelete(id){ if(lkIs(id)) return; delete pcFileCache[id]; if(firestoreDb){ try{ await firestoreDb.collection(PC_FILES_COLLECTION).doc(id).delete(); }catch(e){} } }
+
+/* =====================================================================================================
+   LINKS INSTEAD OF UPLOADS — every attachment box takes a link to the file (SharePoint, OneDrive, Google Drive …).
+   A link is kept where a file used to be: fileId = 'link:' + the web address, so every screen that checks for an attachment still works.
+   ===================================================================================================== */
+const LK_PRE = 'link:';
+const lkIs = id => typeof id === 'string' && id.indexOf(LK_PRE) === 0;
+const lkEnc = u => LK_PRE + btoa(unescape(encodeURIComponent(u))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const lkDec = id => { try{ let b = String(id).slice(LK_PRE.length).replace(/-/g, '+').replace(/_/g, '/'); while(b.length % 4) b += '='; return decodeURIComponent(escape(atob(b))); }catch(e){ return ''; } };
+function lkNorm(u){ u = String(u || '').trim(); if(!u) return ''; if(!/^[a-z][a-z0-9+.-]*:/i.test(u)) u = 'https://' + u; if(!/^https?:\/\/[^\s/]+\.[^\s/]+/i.test(u) && !/^https?:\/\/localhost/i.test(u)) return ''; return u; }
+function lkName(u){ try{ const x = new URL(u); let last = ''; try{ last = decodeURIComponent((x.pathname.split('/').filter(Boolean).pop() || '')); }catch(e){} return (last && last.length <= 60 && /\.[a-z0-9]{2,5}$/i.test(last)) ? last : x.hostname.replace(/^www\./, ''); }catch(e){ return 'Link'; } }
+const lkAtt = u => ({ link:u, name:lkName(u), pages:[], size:0, linkOnly:true });
+const lkStored = a => ({ fileId:lkEnc(a.link), fileName:a.name, filePages:0, fileKind:'link', fileUrl:a.link });
+function lkOpenUrl(u){ u = lkNorm(u); if(u) window.open(u, '_blank', 'noopener'); else toast('That link cannot be opened.', true); }
+function lkOpen(id){ lkOpenUrl(lkDec(id)); }
+// the box that asks for the link (its own layer, so a form that is open stays as it is)
+function lkPrompt(label, done){
+  const old = document.getElementById('lk-ov'); if(old) old.remove();
+  const ov = document.createElement('div'); ov.id = 'lk-ov';
+  ov.style.cssText = 'position:fixed;inset:0;z-index:2000;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:16px';
+  ov.innerHTML = '<div style="background:#fff;color:#0f172a;border-radius:14px;max-width:460px;width:100%;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,.35);font-family:inherit">' +
+    '<div style="font-weight:700;font-size:15px;margin-bottom:4px">' + esc(label || 'Add the link to the file') + '</div>' +
+    '<div style="font-size:12.5px;color:#64748b;margin-bottom:10px">Paste the link to the file (SharePoint, OneDrive, Google Drive …). The file itself is not stored in this app.</div>' +
+    '<input id="lk-in" type="text" inputmode="url" autocomplete="off" placeholder="https://…" style="width:100%;border:1px solid #cbd5e1;border-radius:8px;padding:9px 11px;font-size:14px;color:#0f172a;background:#fff;box-sizing:border-box">' +
+    '<div id="lk-err" style="color:#e11d48;font-size:12px;min-height:16px;margin-top:6px"></div>' +
+    '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px"><button type="button" id="lk-x" style="padding:8px 14px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;color:#334155;font-weight:600;font-size:13px;cursor:pointer">Cancel</button>' +
+    '<button type="button" id="lk-ok" style="padding:8px 14px;border-radius:8px;border:0;background:#4f46e5;color:#fff;font-weight:600;font-size:13px;cursor:pointer">Add link</button></div></div>';
+  document.body.appendChild(ov);
+  const inp = ov.querySelector('#lk-in'), err = ov.querySelector('#lk-err');
+  const go = () => { const u = lkNorm(inp.value); if(!u){ err.textContent = 'Paste a web address that starts with https://'; return; } ov.remove(); done(u); };
+  ov.querySelector('#lk-ok').onclick = go; ov.querySelector('#lk-x').onclick = () => ov.remove();
+  inp.addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); go(); } else if(e.key === 'Escape') ov.remove(); });
+  ov.addEventListener('mousedown', e => { if(e.target === ov) ov.remove(); });
+  setTimeout(() => inp.focus(), 30);
+}
+// which file pickers become link boxes: the ones that attach a document (PDF / photo of a document).
+// Pickers that READ a form to fill in a record, and pictures used as pictures (vehicle photo, signature, background) keep choosing a file.
+function lkIsPicker(t){
+  const acc = String(t.accept || ''), h = String(t.getAttribute('onchange') || '');
+  if(!/pdf/i.test(acc) || typeof t.onchange !== 'function') return false;
+  if(/vehReadDoc|pcInPick|utReadInvoice|pcInvoiceFileChosen|handleImageSelect|dashBgFile|sigpad/.test(h)) return false;
+  return true;
+}
+document.addEventListener('click', ev => {
+  const t = ev.target; if(!t || t.tagName !== 'INPUT' || t.type !== 'file' || !lkIsPicker(t)) return;
+  ev.preventDefault(); ev.stopPropagation();
+  const lab = t.closest('label'), what = lab ? (lab.textContent || '').replace(/[🔗📎↻]/g, '').trim() : '';
+  lkPrompt(what && what.length < 70 ? what : 'Add the link to the file', url => {
+    const pf = { isLink:true, link:url, name:lkName(url), type:'', size:0 };
+    const fake = new Proxy(t, { get:(o, k) => k === 'files' ? [pf] : k === 'value' ? '' : (typeof o[k] === 'function' ? o[k].bind(o) : o[k]), set:(o, k, v) => { if(k !== 'value') o[k] = v; return true; } });
+    try{ const r = t.onchange.call(fake, { target:fake, currentTarget:fake }); if(r && r.catch) r.catch(e => toast('Could not add the link: ' + (e && e.message ? e.message : e), true)); }
+    catch(e){ toast('Could not add the link: ' + (e && e.message ? e.message : e), true); }
+  });
+}, true);
+
+// ---- remove every attached document stored in the app (admin only, asked twice)
+function lkStrip(v){
+  if(Array.isArray(v)){ let ch = false; const out = []; v.forEach(x => { const r = lkStrip(x); if(r[1]) ch = true; if(r[0] !== undefined) out.push(r[0]); }); return [ch ? out : v, ch]; }
+  if(v && typeof v === 'object'){
+    const own = typeof v.fileId === 'string' && v.fileId && !lkIs(v.fileId);
+    let ch = own; const o = {};
+    Object.keys(v).forEach(k => {
+      if(own && /^file(Id|Name|Pages|Kind|Size)$|^spUrl$/.test(k)){ return; }
+      if(/^signedFile(Id|Name|Pages|Kind|Size)$/.test(k) && typeof v[k] === 'string' && v[k] && !lkIs(v[k])){ o[k] = null; ch = true; return; }
+      const r = lkStrip(v[k]); if(r[1]) ch = true; o[k] = r[0] === undefined ? null : r[0];
+    });
+    if(!ch) return [v, false];
+    if(own){ const rest = Object.keys(o).filter(k => !/^(at|by)$/.test(k) && o[k] !== null); if(!rest.length) return [undefined, true]; }
+    return [o, true];
+  }
+  return [v, false];
+}
+// the fields of a record that hold uploaded files, as {field: value without the file}
+function lkPatch(rec){ const patch = {}, r = lkStrip(rec); if(!r[1] || !r[0]) return patch; Object.keys(r[0]).forEach(k => { if(k !== 'id' && r[0][k] !== rec[k]) patch[k] = r[0][k]; }); return patch; }
+async function lkPurgeFiles(){
+  if(!(authUser && authUser.role === 'admin')){ toast('Only an admin can do this.', true); return; }
+  if(!confirm('Remove ALL attached documents stored in this app?\n\nEvery uploaded file (invoices, signed forms, agreements, slips, reports…) is deleted from the app and taken off its record. Links are kept. This cannot be undone — download a backup first.\n\nFiles kept in SharePoint are not touched.')) return;
+  if(prompt('Type REMOVE to confirm.') !== 'REMOVE'){ toast('Cancelled — nothing was removed.'); return; }
+  toast('Removing attached documents…');
+  let recs = 0, files = 0, failed = 0;
+  try{
+    for(const key of Object.keys(VEH_COLS)){
+      for(const rec of (state[key] || []).slice()){
+        const patch = lkPatch(rec);
+        if(Object.keys(patch).length){ try{ await vehSave(key, Object.assign({ id:rec.id }, patch)); recs++; }catch(e){ failed++; } }
+      }
+    }
+    for(const [list, persist] of [[state.handovers, persistHandoverDoc], [state.purchaseRequisitions, persistPurchaseRequisitionDoc]]){
+      for(const rec of (list || []).slice()){
+        const patch = lkPatch(rec);
+        if(Object.keys(patch).length){ try{ Object.assign(rec, patch); await persist(rec); recs++; }catch(e){ failed++; } }
+      }
+    }
+    if(firestoreDb){
+      const col = firestoreDb.collection(PC_FILES_COLLECTION);
+      for(;;){ const snap = await col.limit(300).get(); if(snap.empty) break; const b = firestoreDb.batch(); snap.docs.forEach(d => b.delete(d.ref)); await b.commit(); files += snap.size; if(snap.size < 300) break; }
+    }
+    Object.keys(pcFileCache).forEach(k => { delete pcFileCache[k]; });
+    toast('Removed ' + files + ' stored file' + (files === 1 ? '' : 's') + ' and cleared ' + recs + ' record' + (recs === 1 ? '' : 's') + (failed ? ' (' + failed + ' could not be updated)' : '') + '.', !!failed);
+    rerenderMain();
+  }catch(e){ toast('Could not finish removing the documents: ' + (e && e.message ? e.message : e), true); }
+}
 async function pcPdfToCanvases(file){
   await loadScriptOnce(PDFJS_URL); pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER;
   const doc = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise, out = [];
@@ -5040,6 +5145,7 @@ async function pcPdfToCanvases(file){
 }
 // PDFs and photos become a few compressed JPEG pages that fit in one cloud document
 async function pcPrepareAttachment(files){
+  if(files.length && files[0] && files[0].isLink) return lkAtt(files[0].link);
   const canvases = [];
   for(const f of files){
     if(/pdf/i.test(f.type || '') || /\.pdf$/i.test(f.name || '')) canvases.push(...await pcPdfToCanvases(f));
@@ -5072,12 +5178,12 @@ function pcInvoiceRowHtml(inv){
     ${pcInvFuelVehs ? `<div class="sm:col-span-5 grid gap-x-2 gap-y-1" style="grid-template-columns:minmax(0,1fr) 7.5rem 6.5rem"><div class="text-[11px] font-semibold text-slate-500">Vehicle</div><div class="text-[11px] font-semibold text-slate-500">Rate / L (MVR)</div><div class="text-[11px] font-semibold text-slate-500">Litres</div><select data-f="vehicleId" class="${VEH_FIELD} bg-white"><option value="">Vehicle fueled…</option>${pcInvFuelVehs.map(([id, lab]) => `<option value="${esc(id)}" ${(inv.vehicleId || (pcInvFuelVehs.length === 1 ? pcInvFuelVehs[0][0] : '')) === id ? 'selected' : ''}>${esc(lab)}</option>`).join('')}</select><input type="number" data-f="rate" value="${esc(inv.rate ? inv.rate : '')}" min="0" step="any" placeholder="Rate / L (MVR)" title="Price of 1 litre in MVR" oninput="pcFuelCalc(this, 'rate')" class="${VEH_FIELD}"><input type="number" data-f="litres" value="${esc(inv.litres == null ? '' : inv.litres)}" min="0" step="any" placeholder="Litres" oninput="pcFuelCalc(this, 'litres')" class="${VEH_FIELD}"><div class="pc-fuel-calc text-xs text-slate-500 -mt-0.5" style="grid-column:1 / -1"></div></div>` : ''}
     <textarea data-f="description" rows="${Math.max(1, String(inv.description || '').split('\n').length)}" placeholder="Description for the statement — press Enter for another line, e.g. PETROL 3.577 Lt, 13.98 MVR/Lt (50.00)" oninput="this.rows = Math.max(1, this.value.split(String.fromCharCode(10)).length);${pcInvFuelVehs ? ' pcInvDescLitres(this)' : ''}" class="sm:col-span-5 resize-y ${VEH_FIELD}">${esc(inv.description || '')}</textarea>
 ${inv.link && vSafeUrl(inv.link) ? `<div class="sm:col-span-5 text-[11px] text-slate-400">Saved earlier as a link: ${vLink(inv.link, 'open')}</div>` : ''}
-    <div class="sm:col-span-5 flex items-center gap-x-3 gap-y-1 flex-wrap text-xs -mt-0.5"><label class="font-semibold text-brand-600 hover:underline cursor-pointer"><input type="file" accept="application/pdf,image/*" multiple class="hidden" onchange="pcRowFileChosen(this)"><span class="pc-att-act">📎 Attach the invoice file (PDF or photo)</span></label><span class="pc-att-info text-slate-500"></span><button type="button" onclick="pcRowReadAttached(this)" class="pc-att-read font-semibold text-brand-600 hover:underline hidden">Fill the boxes from this file</button><button type="button" onclick="pcRowView(this)" class="pc-att-view font-semibold text-brand-600 hover:underline hidden">👁 View</button><button type="button" onclick="pcRowAttachRemove(this)" class="pc-att-rm text-slate-400 hover:text-rose-600 hidden">Remove file</button></div></div>`;
+    <div class="sm:col-span-5 flex items-center gap-x-3 gap-y-1 flex-wrap text-xs -mt-0.5"><label class="font-semibold text-brand-600 hover:underline cursor-pointer"><input type="file" accept="application/pdf,image/*" multiple class="hidden" onchange="pcRowFileChosen(this)"><span class="pc-att-act">🔗 Add link to the invoice file</span></label><span class="pc-att-info text-slate-500"></span><button type="button" onclick="pcRowReadAttached(this)" class="pc-att-read font-semibold text-brand-600 hover:underline hidden">Fill the boxes from this file</button><button type="button" onclick="pcRowView(this)" class="pc-att-view font-semibold text-brand-600 hover:underline hidden">👁 View</button><button type="button" onclick="pcRowAttachRemove(this)" class="pc-att-rm text-slate-400 hover:text-rose-600 hidden">Remove file</button></div></div>`;
 }
 function pcAttachRefresh(row){
   const att = pcAttach[row.dataset.key], fid = row.dataset.fid, n = att ? att.pages.length : (+row.dataset.pages || 0), has = !!(att || fid);
-  row.querySelector('.pc-att-info').textContent = has ? '📎 ' + (att ? att.name + ' · ' : (row.dataset.fname ? row.dataset.fname + ' · ' : '')) + n + ' page' + (n === 1 ? '' : 's') + (att ? ' (saved with the request)' : ' kept') : '';
-  row.querySelector('.pc-att-act').textContent = has ? 'Replace file' : '📎 Attach the invoice file (PDF or photo)';
+  row.querySelector('.pc-att-info').textContent = has ? '📎 ' + (att ? att.name + ' · ' : (row.dataset.fname ? row.dataset.fname + ' · ' : '')) + (((att && att.link) || (!att && lkIs(fid))) ? 'link' : n + ' page' + (n === 1 ? '' : 's')) + (att ? ' (saved with the request)' : ' kept') : '';
+  row.querySelector('.pc-att-act').textContent = has ? 'Change link' : '🔗 Add link to the invoice file';
   row.querySelector('.pc-att-rm').classList.toggle('hidden', !has); const vw = row.querySelector('.pc-att-view'); if(vw) vw.classList.toggle('hidden', !has);
   const rd = row.querySelector('.pc-att-read'); if(rd) rd.classList.toggle('hidden', !has);
 }
@@ -5361,10 +5467,10 @@ async function openPcForm(id, mode, preset){
       ${vF('Change / balance received (MVR)', 'changeAmount', d.processedDate ? (d.balanceReturned != null ? d.balanceReturned : '') : d.changeAmount, 'number')}
       <div class="text-[11.5px] text-slate-400 self-end pb-2.5" id="pc-change-hint">Printed as "Amount Handed Over" and "Balance Received" on the form.</div>
     </div>
-    <div class="mt-3.5"><label class="${VEH_LBL}">Signed petty cash request <span class="font-normal text-slate-400">(optional)</span></label><input type="hidden" id="pc-form-link" name="formLink" value="${esc(d.formLink || '')}">${d.formLink && vSafeUrl(d.formLink) ? `<div class="text-[11px] text-slate-400 mb-1">Saved earlier as a link: ${vLink(d.formLink, 'open')}</div>` : ''}${trAttRow('pcform', d.formFile && d.formFile.fileId ? d.formFile : null, 'Attach the signed petty cash request (PDF or photo)')}<div class="text-[11px] text-slate-400 mt-1">If you attach the signed form, the requester doesn't need to sign here.</div></div>
+    <div class="mt-3.5"><label class="${VEH_LBL}">Signed petty cash request <span class="font-normal text-slate-400">(optional)</span></label><input type="hidden" id="pc-form-link" name="formLink" value="${esc(d.formLink || '')}">${d.formLink && vSafeUrl(d.formLink) ? `<div class="text-[11px] text-slate-400 mb-1">Saved earlier as a link: ${vLink(d.formLink, 'open')}</div>` : ''}${trAttRow('pcform', d.formFile && d.formFile.fileId ? d.formFile : null, 'Attach the signed petty cash request')}<div class="text-[11px] text-slate-400 mt-1">If you attach the signed form, the requester doesn't need to sign here.</div></div>
     <div class="mt-3.5"><label class="${VEH_LBL}">Requester's signature</label><div id="pc-sign-box" class="rounded-lg border border-slate-200 px-4 py-3"></div></div>
     ${vFoot(r ? 'Save changes' : 'Create request', `savePcForm('${id || ''}')`)}`, true);
-  if(pcIntake && pcIntake.att){ trAtt.pcform = pcIntake.att; const inf = document.getElementById('tr-att-info-pcform'), ac = document.getElementById('tr-att-act-pcform'); if(inf) inf.textContent = '📎 ' + agAttText(pcIntake.att) + ' (the approved request — saved when you press Save)'; if(ac) ac.textContent = 'Replace file'; }
+  if(pcIntake && pcIntake.att){ trAtt.pcform = pcIntake.att; const inf = document.getElementById('tr-att-info-pcform'), ac = document.getElementById('tr-att-act-pcform'); if(inf) inf.textContent = '📎 ' + agAttText(pcIntake.att) + ' (the approved request — saved when you press Save)'; if(ac) ac.textContent = 'Change link'; }
   if(pcIntake){ const fv = document.getElementById('vform'); fv.insertAdjacentHTML('afterbegin', `<div class="rounded-lg bg-amber-50 text-amber-800 text-[12.5px] px-3.5 py-2.5 mb-4">Approved request from <b>${esc(pcIntake.department || 'another department')}</b>: type the details from the form — the requester and the HOD who approved it (as on the form), the items and the amounts. The approved form is attached, so no signature is needed here.</div>`); }
   pcLocationChanged(); pcRequesterChanged(); if(mode === 'fuel') pcFuelRecalc(); else pcRecalc();
 }
@@ -5605,7 +5711,7 @@ async function savePcInvoices(id){
   }
   const btn = document.getElementById('vf-save'); if(btn) btn.disabled = true;
   try{
-    for(const iv of invoices){ const att = pcAttach[iv._key]; if(att){ const fid = uid(); await pcFileSave(fid, { id:fid, voucher:r.number, name:att.name, pages:att.pages, at:Date.now() }); iv.fileId = fid; iv.filePages = att.pages.length; iv.fileName = att.name; } }
+    for(const iv of invoices){ const att = pcAttach[iv._key]; if(att){ const fid = att.link ? lkEnc(att.link) : uid(); if(!att.link) await pcFileSave(fid, { id:fid, voucher:r.number, name:att.name, pages:att.pages, at:Date.now() }); iv.fileId = fid; iv.filePages = att.pages.length; iv.fileName = att.name; } }
   }catch(e){ if(btn) btn.disabled = false; return vFail('The invoice file could not be saved: ' + (e && e.message ? e.message : e)); }
   invoices.forEach(iv => { delete iv._key; if(!iv.fileId){ delete iv.fileId; delete iv.filePages; delete iv.fileName; } });
   const oldFileIds = pcInvoices(r).map(i => i.fileId).filter(Boolean), keep = new Set(invoices.map(i => i.fileId).filter(Boolean));
@@ -6629,8 +6735,8 @@ function pcCcRecordLoad(fundId, recId){
 function openPcCcLink(fundId, recId){
   const rec = pcCcRecords(fundId).find(x => x.id === recId); if(!rec) return;
   openModal('Signed cash count — ' + pcCcDmy(rec.date), vFormOpen + `
-    <p class="text-sm text-slate-500 mb-4">Attach the signed cash count (PDF or photo).</p>
-    ${attRow('pccc', rec.docFile, 'Attach the signed cash count (PDF or photo)', rec.docUrl)}
+    <p class="text-sm text-slate-500 mb-4">Attach the signed cash count.</p>
+    ${attRow('pccc', rec.docFile, 'Add link to the signed cash count', rec.docUrl)}
     ${vFoot('Save', `savePcCcLink('${esc(fundId)}','${esc(recId)}')`)}`);
 }
 async function savePcCcLink(fundId, recId){
@@ -6659,7 +6765,7 @@ function pcCcRecordsHtml(f){
       ${vTd(fmtMVR(r.total), { n:1 })}
       ${vTd(r.diff == null ? '—' : bal ? '<span class="text-emerald-600 text-xs font-semibold">Balanced ✓</span>' : vPill('crit', (r.diff > 0 ? 'Short ' : 'Over ') + fmtMVR(Math.abs(r.diff))))}
       ${vTd(`<div class="text-xs">${esc(sh.pName || '—')}</div><div class="text-[11px] text-slate-400">Checked: ${esc(sh.cName || '—')}</div>`)}
-      ${vTd(link + (can ? `<button onclick="openPcCcLink('${esc(f.id)}','${esc(r.id)}')" class="block text-[11px] text-brand-600 hover:underline mt-0.5">${attHas(r.docFile) || r.docUrl ? 'Replace file' : '📎 Attach'}</button>` : ''))}
+      ${vTd(link + (can ? `<button onclick="openPcCcLink('${esc(f.id)}','${esc(r.id)}')" class="block text-[11px] text-brand-600 hover:underline mt-0.5">${attHas(r.docFile) || r.docUrl ? 'Change link' : '📎 Attach'}</button>` : ''))}
       ${vTd(`<button onclick="pcCcRecordPdf('${esc(f.id)}','${esc(r.id)}', this)" class="text-xs font-semibold text-brand-600 hover:underline mr-3">PDF</button><button onclick="pcCcRecordLoad('${esc(f.id)}','${esc(r.id)}')" class="text-xs font-semibold text-slate-500 hover:text-brand-600 hover:underline mr-3">Open</button>${can ? `<button onclick="pcCcDeleteRecord('${esc(f.id)}','${esc(r.id)}')" class="text-xs text-slate-400 hover:text-rose-600 hover:underline">Delete</button>` : ''}`, { last:1, cls:'text-right whitespace-nowrap' })}
     </tr>`;
   }).join('');
@@ -6877,7 +6983,7 @@ function openPcReplRequest(no){
     ${vGrid(2, vF('Approved by', 'hodName', r.hodName != null ? r.hodName : pcLastReplApprover().name, 'text', { attrs:' list="pr-people"' }) + vF('Approval date', 'hodDate', r.hodDate || '', 'date') + vF('Approved amount (MVR)', 'hodAmount', r.hodAmount != null ? r.hodAmount : '', 'number') + vF('Remarks', 'hodRemarks', r.hodRemarks || ''))}
     <p class="text-[11.5px] text-slate-400 mt-2">Leave the approval empty if the HOD will fill it in by hand. The Finance sections stay blank on the form.</p>
     ${vSec('Signed form')}
-    ${attRow('repl', r.docFile, 'Attach the signed form (PDF or photo)', r.docUrl)}
+    ${attRow('repl', r.docFile, 'Add link to the signed form', r.docUrl)}
     ${vFoot('Save request', `savePcReplRequest('${esc(no)}')`, r.number ? `deletePcReplRequest('${esc(no)}')` : '')}`, true);
 }
 async function savePcReplRequest(no){
@@ -7012,7 +7118,7 @@ function pcStmtSignedBox(no, s, can){
       <div class="min-w-0"><div class="text-sm font-semibold text-slate-800">${label}</div><div class="text-[11.5px] ${f ? 'text-emerald-600 font-semibold' : 'text-slate-400'}">${f ? '✓ ' + esc(f.fileName || 'Attached') + (f.at ? ' · ' + esc(fmtDT(f.at)) : '') : esc(note || 'Not attached yet')}</div></div>
       <div class="flex items-center gap-3 flex-wrap text-xs font-semibold">
         ${f ? `<button type="button" onclick="pcStmtOpenSigned('${esc(no)}', '${kind}')" class="text-brand-600 hover:underline">View</button><button type="button" onclick="attPdfGo('${esc(f.fileId)}', 'download', '${esc(label.replace(/'/g, ''))} ${esc(no)}', this)" class="text-slate-500 hover:text-brand-600">⬇ PDF</button>` : ''}
-        ${can && s.rec && (kind === 'stmt' || rr) ? `<label class="text-brand-600 hover:underline cursor-pointer"><input type="file" accept="application/pdf,image/*" multiple class="hidden" onchange="pcStmtAttach('${esc(no)}', '${kind}', this)">${f ? 'Replace' : '📎 Attach signed copy'}</label>${f ? `<button type="button" onclick="pcStmtRemoveSigned('${esc(no)}', '${kind}')" class="text-slate-400 hover:text-rose-600">Remove</button>` : ''}` : ''}
+        ${can && s.rec && (kind === 'stmt' || rr) ? `<label class="text-brand-600 hover:underline cursor-pointer"><input type="file" accept="application/pdf,image/*" multiple class="hidden" onchange="pcStmtAttach('${esc(no)}', '${kind}', this)">${f ? 'Change link' : '🔗 Add link to signed copy'}</label>${f ? `<button type="button" onclick="pcStmtRemoveSigned('${esc(no)}', '${kind}')" class="text-slate-400 hover:text-rose-600">Remove</button>` : ''}` : ''}
       </div></div>`;
   return `<div class="rounded-xl border border-slate-200 px-4 py-2 mb-5"><div class="text-[11px] font-bold uppercase tracking-wide text-slate-400 pt-2 pb-1">Signed copies</div>
     ${row('Signed statement', 'stmt', st)}${row('Signed replenishment request form', 'repl', rf, rr ? 'Not attached yet' : 'Raise the replenishment request first')}</div>`;
@@ -8012,7 +8118,7 @@ function openSdTorList(){
   if(!canManageInventory()){ toast('Only admins can see the TOR.', true); return; }
   const used = [...new Set(sdAll().map(p => p.designation).filter(Boolean))], list = sdDesigs().slice(); used.forEach(u => { if(!list.some(d => d.name.toLowerCase() === u.toLowerCase())) list.push({ name:u, level:'', tor:'', link:'' }); });
   const row = d => { const key = 'sdd' + Math.random().toString(36).slice(2, 8); return `<div class="sd-d rounded-lg border border-slate-200 p-3" data-key="${key}" data-file="${esc(d.file ? JSON.stringify(d.file) : '')}"><div class="grid grid-cols-1 sm:grid-cols-[1fr_11rem_auto] gap-2"><input value="${esc(d.name || '')}" placeholder="Designation, e.g. Senior Officer" class="sd-d-name ${VEH_FIELD} !py-1.5 font-semibold"><select class="sd-d-level ${VEH_FIELD} !py-1.5 bg-white"><option value="">Level…</option>${sdLevels().map(l => `<option ${l === d.level ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select><button type="button" onclick="this.closest('.sd-d').remove()" class="px-1.5 text-slate-400 hover:text-rose-600 text-lg leading-none">×</button></div>
-    <textarea rows="3" placeholder="Terms of reference — duties and responsibilities" class="sd-d-tor ${VEH_FIELD} text-sm mt-2">${esc(d.tor || '')}</textarea><input type="hidden" value="${esc(d.link || '')}" class="sd-d-link">${attRow(key, d.file, 'Attach the TOR document (PDF or photo)', d.link)}</div>`; };
+    <textarea rows="3" placeholder="Terms of reference — duties and responsibilities" class="sd-d-tor ${VEH_FIELD} text-sm mt-2">${esc(d.tor || '')}</textarea><input type="hidden" value="${esc(d.link || '')}" class="sd-d-link">${attRow(key, d.file, 'Attach the TOR document', d.link)}</div>`; };
   window.__sdRow = row;
   openModal('Designations & TOR', vFormOpen + `<p class="text-sm text-slate-500 mb-3">Visible to admins only. Each designation has a level and its terms of reference; staff with that designation take its level.</p>` +
     vSec('Staff levels (one per line, in order)') + `<textarea name="levels" rows="5" class="${VEH_FIELD}">${esc(sdLevels().join('\n'))}</textarea>` +
@@ -9561,7 +9667,7 @@ const ANYA_GUIDES = [
     steps:['Open **Finance → Statements** and pick the location tab.', 'Use **Add all ready** to put every settled voucher on the open statement (or **Start statement** if none is open).', 'Press **Preview** to see the Excel workbook before downloading; **Download PDF** or Excel when it looks right.', 'Close the statement when it is complete and send it for replenishment.'],
     acts:[['Open Statements', "goTo('petty-statement')"]] },
   { id:'pc-repl', title:'Replenishment', page:'petty-statement', keys:['replenish','replenishment','top up','refill','reimburse fund'],
-    steps:['In **Statements**, open the closed statement.', 'When finance pays, press **Mark replenished** and enter the amount received.', 'Attach the signed replenishment form (PDF or photo) so it is filed with the statement.'],
+    steps:['In **Statements**, open the closed statement.', 'When finance pays, press **Mark replenished** and enter the amount received.', 'Attach the signed replenishment form so it is filed with the statement.'],
     acts:[['Open Statements', "goTo('petty-statement')"]] },
   { id:'pc-count', title:'Cash count', page:'petty-count', keys:['cash count','count cash','count the cash','balance not matching','unbalanced'],
     steps:['Open **Finance → Cash Count**.', 'Press **Count cash** for the fund and enter the notes and coins you hold.', 'The app compares the count with the expected balance and flags any difference.', 'Attach the signed cash count sheet; use **Export PDF** if you need a copy.'],
@@ -9585,7 +9691,7 @@ const ANYA_GUIDES = [
     steps:['Open **Fleet → Servicing**.', 'Press **+ Periodic Service** for routine service or **+ Report Issue** for a fault.', 'Attach the report or invoice; open issues show as a badge until closed.'],
     acts:[['Open Servicing', "goTo('servicing')"]] },
   { id:'cleaning', title:'Cleaning checklist', page:'cleaning', keys:['cleaning','checklist','janitor','clean'],
-    steps:['Open **Facilities → Cleaning Checklist** and pick the location (set rooms with **Rooms & tasks**).', 'Print the week\'s checklist and have it signed.', 'Press **📎 Attach signed copy**, then **Mark week complete**.'],
+    steps:['Open **Facilities → Cleaning Checklist** and pick the location (set rooms with **Rooms & tasks**).', 'Print the week\'s checklist and have it signed.', 'Press **🔗 Add link to signed copy**, then **Mark week complete**.'],
     acts:[['Open Cleaning Checklist', "goTo('cleaning')"]] },
   { id:'leave', title:'Staff leave plan', page:'leave-plan', keys:['leave','holiday','annual leave','leave plan','time off'],
     steps:['Open **Team → Staff Leave Plan**.', 'Press **+ Add by dates** to enter a leave period for a staff member.', 'Manage **Leave types & shifts** and **Public holidays** from the same page; **Export CSV** for a copy.'],
@@ -9615,7 +9721,7 @@ const ANYA_GUIDES = [
     steps:['Open **Docs → MEMO** and press **+ Memo**.', 'Fill From / To / CC, the subject and the memo text (**double asterisks** for bold); add a table if needed.', 'Download it as Word or PDF on the letterhead — the sign-off sits at the bottom of the page — then attach the signed copy.'],
     acts:[['Open Memos', "goTo('docs-memo')"]] },
   { id:'attach', title:'Attachments & PDFs', page:null, keys:['attach','attachment','upload','pdf','download pdf','scan','photo','link'],
-    steps:['Every form uses **📎 Attach** instead of links — choose a PDF or a photo.', 'Most attachments are read automatically and fill the empty fields (never what you typed). Check highlighted fields before saving.', 'Each attachment has **View** and **PDF** — open or download it as a PDF.'],
+    steps:['Every form uses **🔗 Add link** — paste the link to the file (SharePoint, OneDrive, Google Drive…). Files are no longer uploaded to the app.', 'A link is not read, so type the details (dates, amounts, numbers) into the form yourself.', 'Each attachment has a link — click it to open the file in a new tab.'],
     acts:[] },
   { id:'search', title:'Finding anything', page:null, keys:['search','find','where is','look for','look up'],
     steps:['Press the 🔍 icon at the top of the menu (or **Ctrl+K**) and type a name, plate, item, staff or request.', 'Or just ask me: "find Ahmed" or "find P1234".'],
@@ -11808,6 +11914,7 @@ function viewBackups(){
       <label class="flex items-center gap-2 text-sm text-slate-600 mb-4"><input type="checkbox" id="bk-files"> Include petty cash attachments and signatures (larger file)</label>
       <div class="flex flex-wrap gap-2.5">${vBtnPrimary('Download backup', 'bkDownload(this)')}${vBtnPlain('Restore from a file…', "document.getElementById('bk-file').click()")}<input type="file" id="bk-file" accept=".json,application/json" class="hidden" onchange="bkRestoreFile(this)"></div></div>`) +
     vPanel('Automatic daily copies (this browser)', 'Last 14 days', `<div id="bk-snaps"><div class="px-6 py-6 text-sm text-slate-400">Loading…</div></div>`) +
+    (authUser && authUser.role === 'admin' ? vPanel('Attached documents', 'Files are no longer uploaded — attachments are links', `<div class="px-5 sm:px-6 py-5"><p class="text-sm text-slate-600 mb-3">Remove every uploaded file still stored in the app (invoices, signed forms, agreements, slips, reports). Records keep their data and any links. Files in SharePoint are not touched. Download a backup first — this cannot be undone.</p><button type="button" onclick="lkPurgeFiles()" class="${VEH_BTN} border border-rose-300 text-rose-600 hover:bg-rose-50">Remove all attached documents</button></div>`) : '') +
     `<p class="text-xs text-slate-400 -mt-3 mb-6">Restoring adds back missing records and puts changed records back to how they were in the backup. Nothing that was added since is deleted.</p>`;
 }
 async function bkRestoreFile(input){
@@ -12422,7 +12529,7 @@ function agTrackHtml(d){
   const gen = state.documents.filter(z => z.type === 'agreement' && agX(z).kind === 'amendment' && agX(z).origRef && agX(z).origRef === d.refNo);
   const rowsA = gen.map(z => `<div class="px-4 py-2 border-b border-slate-100 last:border-0 flex items-center gap-3 text-sm cursor-pointer hover:bg-slate-50" onclick="openDocView('${z.id}')"><span class="w-24 text-slate-500">${z.date ? vDate(z.date) : '—'}</span><span class="flex-1 min-w-0 truncate">${esc(z.refNo || '')} · ${esc(z.title || '')}</span>${docStatusPill(z.status)}</div>`).join('') +
     t.amendments.map((a, i) => `<div class="px-4 py-2.5 border-b border-slate-100 last:border-0 text-sm ${ed ? 'cursor-pointer hover:bg-slate-50' : ''}" ${ed ? `onclick="agAmendEdit('${id}', ${i})"` : ''}><div class="flex items-center gap-3 flex-wrap"><span class="w-24 text-slate-500">${a.date ? vDate(a.date) : '—'}</span><span class="px-2 py-0.5 rounded-full bg-slate-100 text-[11px] font-semibold text-slate-600">${esc(a.type || 'Amendment')}</span><span class="flex-1 min-w-0 font-semibold text-slate-800 truncate">${esc(a.title || a.type || 'Amendment')}${a.ref ? ' <span class="font-normal text-slate-400">· ' + esc(a.ref) + '</span>' : ''}</span>${a.status === 'Draft' ? vPill('', 'Draft') : vPill('good', esc(a.status || 'Signed'))}
-      ${a.link ? `<a href="${esc(a.link)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="text-xs font-semibold text-brand-600 hover:underline">Open link</a>` : ''}${a.fileId ? `<button onclick="event.stopPropagation(); agOpenFile('${a.fileId}', '${esc((a.title || 'Amendment').replace(/'/g, ''))}', '${id}')" class="text-xs font-semibold text-brand-600 hover:underline">📎 View file</button>` : ed ? `<label onclick="event.stopPropagation()" class="text-xs font-semibold text-brand-600 hover:underline cursor-pointer"><input type="file" accept="application/pdf,image/*" multiple class="hidden" onchange="agAmQuickFile(this, '${id}', ${i})">📎 Attach PDF</label>` : ''}</div>
+      ${a.link ? `<a href="${esc(a.link)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="text-xs font-semibold text-brand-600 hover:underline">Open link</a>` : ''}${a.fileId ? `<button onclick="event.stopPropagation(); agOpenFile('${a.fileId}', '${esc((a.title || 'Amendment').replace(/'/g, ''))}', '${id}')" class="text-xs font-semibold text-brand-600 hover:underline">📎 View file</button>` : ed ? `<label onclick="event.stopPropagation()" class="text-xs font-semibold text-brand-600 hover:underline cursor-pointer"><input type="file" accept="application/pdf,image/*" multiple class="hidden" onchange="agAmQuickFile(this, '${id}', ${i})">🔗 Add link to PDF</label>` : ''}</div>
       ${[a.effective && 'Effective ' + vDate(a.effective), a.newStart && 'New start ' + vDate(a.newStart), a.newEnd && 'Extended to ' + vDate(a.newEnd), String(a.newValue || '').trim() && 'Value ' + agMoney(a.newValue), a.clauses && 'Clauses ' + a.clauses].filter(Boolean).length ? `<div class="text-[12px] text-slate-500 mt-1 ml-[6.75rem]">${esc([a.effective && 'Effective ' + vDate(a.effective), a.newStart && 'New start ' + vDate(a.newStart), a.newEnd && 'Extended to ' + vDate(a.newEnd), String(a.newValue || '').trim() && 'Value ' + agMoney(a.newValue), a.clauses && 'Clauses ' + a.clauses].filter(Boolean).join(' · '))}</div>` : ''}
       ${a.note ? `<div class="text-[12.5px] text-slate-600 mt-1 ml-[6.75rem] whitespace-pre-line">${esc(a.note)}</div>` : ''}</div>`).join('');
   const EE = agEffEnd(d);
@@ -12431,7 +12538,7 @@ function agTrackHtml(d){
     sec('Obligations and deliverables', `agRowEdit('${id}', 'obligations', -1)`, rowsO || '<div class="px-4 py-3 text-sm text-slate-400">No obligations recorded.</div>') +
     sec('Amendments and extensions', `agAmendEdit('${id}', -1)`, (rowsA || '<div class="px-4 py-3 text-sm text-slate-400">No amendments.</div>') + (ed && !agIsTp(d) || ed ? `<div class="px-4 py-2 border-t border-slate-100"><button onclick="agNewAmendment('${id}')" class="text-xs font-semibold text-brand-600 hover:underline">Write an amendment from the template…</button></div>` : '')) +
     sec('Agreement document', '', `<div class="px-4 py-3 text-sm space-y-2"><div class="flex items-center gap-3 flex-wrap">${d.link ? vLink(d.link, '🔗 Open the linked file') : '<span class="text-slate-400">No link.</span>'}${ed ? `<button onclick="closeModal(); openDocEdit('${id}')" class="text-xs font-semibold text-brand-600 hover:underline ml-auto">${d.link ? 'Change link' : 'Add a link'}</button>` : ''}</div>
-      <div class="flex items-center gap-3 flex-wrap">${t.fileId ? `<button onclick="agOpenSigned('${id}')" class="font-semibold text-brand-600 hover:underline">📎 ${esc(t.fileName || 'Agreement file')}</button>` : '<span class="text-slate-400">No file attached.</span>'}${ed ? `<label class="text-xs font-semibold text-brand-600 hover:underline cursor-pointer ml-auto"><input type="file" accept="application/pdf,image/*" multiple class="hidden" onchange="agSignedFile(this, '${id}')">${t.fileId ? 'Replace file' : 'Attach the signed agreement (PDF)'}</label>` : ''}</div></div>`) +
+      <div class="flex items-center gap-3 flex-wrap">${t.fileId ? `<button onclick="agOpenSigned('${id}')" class="font-semibold text-brand-600 hover:underline">📎 ${esc(t.fileName || 'Agreement file')}</button>` : '<span class="text-slate-400">No file attached.</span>'}${ed ? `<label class="text-xs font-semibold text-brand-600 hover:underline cursor-pointer ml-auto"><input type="file" accept="application/pdf,image/*" multiple class="hidden" onchange="agSignedFile(this, '${id}')">${t.fileId ? 'Change link' : 'Attach the signed agreement'}</label>` : ''}</div></div>`) +
     sec('Additional documents', `agDocEdit('${id}', -1)`, (t.docs || []).length ? (t.docs || []).map((x, i) => { const ho = x.handoverId ? (state.handovers || []).find(h => h.id === x.handoverId) : null;
       return `<div class="px-4 py-2 border-b border-slate-100 last:border-0 flex items-center gap-3 text-sm flex-wrap"><span class="px-2 py-0.5 rounded-full bg-slate-100 text-[11px] font-semibold text-slate-600">${esc(x.kind || 'Document')}</span><span class="flex-1 min-w-0 truncate ${ed ? 'cursor-pointer hover:text-brand-700' : ''}" ${ed ? `onclick="agDocEdit('${id}', ${i})"` : ''}>${esc(x.title || (ho ? 'Handover ' + (ho.referenceNumber || '') : 'Document'))}${x.date ? ' <span class="text-slate-400">· ' + vDate(x.date) + '</span>' : ''}</span>
         ${ho ? `<button onclick="closeModal(); goTo('handovers'); openHoDetail('${ho.id}')" class="text-xs font-semibold text-brand-600 hover:underline">Open handover</button>` : ''}${x.link ? `<a href="${esc(x.link)}" target="_blank" rel="noopener" class="text-xs font-semibold text-brand-600 hover:underline">Open link</a>` : ''}${x.fileId ? `<button onclick="agOpenDocFile('${id}', ${i})" class="text-xs font-semibold text-brand-600 hover:underline">📎 View file</button>` : ''}</div>`; }).join('')
@@ -12440,6 +12547,7 @@ function agTrackHtml(d){
 // agreement files: a PDF is kept as the original PDF (split into parts that fit the cloud store); photos become compressed pages
 const AG_PDF_MAX = 25 * 1024 * 1024, AG_CHUNK = 700000;
 async function agPrepare(files){
+  if(files.length && files[0] && files[0].isLink) return lkAtt(files[0].link);
   if(files.length === 1 && (/pdf/i.test(files[0].type || '') || /\.pdf$/i.test(files[0].name || ''))){
     const f = files[0]; if(f.size > AG_PDF_MAX) throw new Error('the PDF is larger than 25 MB.');
     return { pdf:true, name:f.name, size:f.size, bytes:new Uint8Array(await f.arrayBuffer()) };
@@ -12448,7 +12556,7 @@ async function agPrepare(files){
   return pcPrepareAttachment(files);
 }
 const agSizeText = n => n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
-const agAttText = a => a.pdf ? a.name + ' · PDF, ' + agSizeText(a.size) : a.name + ' · ' + a.pages.length + ' page' + (a.pages.length === 1 ? '' : 's');
+const agAttText = a => a.link ? a.name + ' · link' : a.pdf ? a.name + ' · PDF, ' + agSizeText(a.size) : a.name + ' · ' + a.pages.length + ' page' + (a.pages.length === 1 ? '' : 's');
 
 /* =====================================================================
    SHAREPOINT — attachments saved to the Administration Department site (Microsoft Graph, each person signs in to Microsoft once).
@@ -12610,6 +12718,7 @@ async function spMoveAll(btn){
   });
 }
 async function agStore(att, voucher, onProgress){
+  if(att && att.link) return lkStored(att);
   const fid = uid(), prog = f => { try{ if(onProgress) onProgress(f); }catch(e){} };
   if(att.pdf && spOn()){
     try{ const sp = await spUpload(new Blob([att.bytes], { type:'application/pdf' }), String(att.name || 'file').replace(/\.pdf$/i, '') + '.pdf', voucher, prog);
@@ -12645,7 +12754,7 @@ async function agBgUpload(docId, att, voucher, apply){
   catch(e){ toast('The file ' + att.name + ' could not be uploaded: ' + (e && e.message ? e.message : e) + '. Attach it again from the agreement.', true); }
   finally{ delete agUploads[key]; agUploadBar(); }
 }
-async function agFileDel(fid){ if(!fid) return; try{ const r = await pcFileRaw(fid); if(r && r.sp) spDelete(r.sp); }catch(e){} try{ const m = await pcFileRaw(fid); if(m && m.kind === 'pdf') for(let i = 0; i < (m.chunks || 0); i++) pcFileDelete(fid + '_c' + i); }catch(e){} pcFileDelete(fid); }
+async function agFileDel(fid){ if(!fid || lkIs(fid)) return; try{ const r = await pcFileRaw(fid); if(r && r.sp) spDelete(r.sp); }catch(e){} try{ const m = await pcFileRaw(fid); if(m && m.kind === 'pdf') for(let i = 0; i < (m.chunks || 0); i++) pcFileDelete(fid + '_c' + i); }catch(e){} pcFileDelete(fid); }
 /* ---------- every attachment can be viewed and downloaded as a PDF: a stored PDF as it is; photos / scans become a PDF (one page each) ---------- */
 async function jpegPagesPdf(pages){
   const enc = new TextEncoder(), parts = [], offs = []; let len = 0;
@@ -12680,6 +12789,7 @@ async function attPdfBlob(fid){
 }
 const attPdfName = (name, title) => (String(name || title || 'Attachment').replace(/\.(pdf|jpe?g|png|heic|webp|gif)(,.*)?$/i, '').replace(/[\\\/:*?"<>|]+/g, '-').trim() || 'Attachment').slice(0, 90) + '.pdf';
 async function attPdfGo(fid, how, title, btn){
+  if(lkIs(fid)){ lkOpen(fid); return; }
   const label = btn ? btn.textContent : ''; if(btn){ btn.disabled = true; btn.textContent = 'Preparing…'; }
   const win = how === 'open' ? window.open('', '_blank') : null;
   try{ const r = await attPdfBlob(fid), url = URL.createObjectURL(r.blob);
@@ -12690,6 +12800,7 @@ async function attPdfGo(fid, how, title, btn){
 // the bar shown on every attachment viewer
 const attPdfBar = (fid, title, extra) => `<div class="flex items-center gap-4 mb-3 text-xs font-semibold flex-wrap">${extra || ''}<span class="flex-1"></span><button type="button" onclick="attPdfGo('${esc(fid)}', 'open', '${esc(String(title || '').replace(/'/g, ''))}', this)" class="text-brand-600 hover:underline">View as PDF ↗</button><button type="button" onclick="attPdfGo('${esc(fid)}', 'download', '${esc(String(title || '').replace(/'/g, ''))}', this)" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-brand-600 text-white hover:bg-brand-700">⬇ Download PDF</button></div>`;
 async function agOpenFile(fid, title, backId){
+  if(lkIs(fid)){ lkOpen(fid); return; }
   openModal(title, '<div class="text-sm text-slate-500">Loading the file…</div>', true);
   let m = null; try{ m = await pcFileLoad(fid); }catch(e){}
   const back = backId ? `<button onclick="openDocView('${backId}')" class="text-xs font-semibold text-brand-600 hover:underline">‹ Back to the agreement</button>` : '';
@@ -12707,12 +12818,12 @@ async function agOpenFile(fid, title, backId){
 let agFormAtt = null;
 function agFileRow(d){
   agFormAtt = null; const t = d ? agTrack(d) : {};
-  return `<div class="mt-3 rounded-lg border border-dashed border-slate-300 px-3.5 py-3 text-sm flex items-center gap-3 flex-wrap"><label class="font-semibold text-brand-600 hover:underline cursor-pointer"><input type="file" accept="application/pdf,image/*" multiple class="hidden" onchange="agFormFile(this)"><span id="ag-att-act">${t.fileId ? 'Replace the attached agreement' : '📎 Attach the agreement (PDF)'}</span></label><span id="ag-att-info" class="text-xs text-slate-500">${t.fileId ? '📎 ' + esc(t.fileName || 'Agreement') + ' kept' : 'Optional — attach the file, link it above, or both.'}</span><span class="flex-1"></span><button type="button" id="ag-att-view" onclick="attViewObj(agFormAtt, '${t.fileId ? esc(t.fileId) : ''}', 'Agreement', this)" class="text-xs font-semibold text-brand-600 hover:underline ${t.fileId ? '' : 'hidden'}">👁 View</button></div>
+  return `<div class="mt-3 rounded-lg border border-dashed border-slate-300 px-3.5 py-3 text-sm flex items-center gap-3 flex-wrap"><label class="font-semibold text-brand-600 hover:underline cursor-pointer"><input type="file" accept="application/pdf,image/*" multiple class="hidden" onchange="agFormFile(this)"><span id="ag-att-act">${t.fileId ? 'Change the agreement link' : '🔗 Add link to the agreement'}</span></label><span id="ag-att-info" class="text-xs text-slate-500">${t.fileId ? '📎 ' + esc(t.fileName || 'Agreement') + ' kept' : 'Optional — attach the file, link it above, or both.'}</span><span class="flex-1"></span><button type="button" id="ag-att-view" onclick="attViewObj(agFormAtt, '${t.fileId ? esc(t.fileId) : ''}', 'Agreement', this)" class="text-xs font-semibold text-brand-600 hover:underline ${t.fileId ? '' : 'hidden'}">👁 View</button></div>
     <p class="text-[11.5px] text-slate-400 mt-2">Handovers, annexes and other documents are added on the agreement's page under <b>Additional documents</b>.</p>`;
 }
 async function agFormFile(input){
   const files = [...input.files]; input.value = ''; if(!files.length) return; const info = document.getElementById('ag-att-info'); info.textContent = 'Preparing the file…';
-  try{ agFormAtt = await agPrepare(files); info.textContent = '📎 ' + agAttText(agFormAtt) + ' (saved with the agreement)'; document.getElementById('ag-att-act').textContent = 'Replace file'; const vb = document.getElementById('ag-att-view'); if(vb) vb.classList.remove('hidden'); }
+  try{ agFormAtt = await agPrepare(files); info.textContent = '📎 ' + agAttText(agFormAtt) + ' (saved with the agreement)'; document.getElementById('ag-att-act').textContent = 'Change link'; const vb = document.getElementById('ag-att-view'); if(vb) vb.classList.remove('hidden'); }
   catch(e){ agFormAtt = null; info.textContent = 'Could not attach: ' + (e && e.message ? e.message : e); }
 }
 // additional documents: a handover from the app, a link, an attached file — or all three
@@ -12724,11 +12835,11 @@ function agDocEdit(id, i){
   openModal((i >= 0 ? 'Edit' : 'Add') + ' document — ' + (d.refNo || ''), vFormOpen + vGrid(2, vS('Kind', 'kind', AG_DOC_KINDS, x.kind || 'Other', null, { attrs:' onchange="document.getElementById(\'ag-ho\').classList.toggle(\'hidden\', this.value !== \'Handover\')"' }) + vF('Date', 'date', x.date || '', 'date') +
       `<div id="ag-ho" class="sm:col-span-2 ${x.kind === 'Handover' ? '' : 'hidden'}">${vS('Handover in the app (optional)', 'handoverId', hos.map(h => [h.id, [h.referenceNumber, h.handoverType, h.handoverDate ? vDate(h.handoverDate) : '', h.toStaffName || h.toDepartment].filter(Boolean).join(' · ')]), x.handoverId || '', '— none —')}</div>` +
       vF('Title', 'title', x.title || '', 'text', { span:'sm:col-span-2', attrs:' placeholder="e.g. Handover of the Male\u2019 office premises"' }) + (x.link && vSafeUrl(x.link) ? `<div class="sm:col-span-2 text-[11px] text-slate-400">Saved earlier as a link: ${vLink(x.link, 'open')}</div>` : '')) +
-    `<div class="mt-3 rounded-lg border border-dashed border-slate-300 px-3.5 py-3 text-sm flex items-center gap-3 flex-wrap"><label class="font-semibold text-brand-600 hover:underline cursor-pointer"><input type="file" accept="application/pdf,image/*" multiple class="hidden" onchange="agDocFile(this)"><span id="agd-act">${x.fileId ? 'Replace file' : '📎 Attach a file (PDF)'}</span></label><span id="agd-info" class="text-xs text-slate-500">${x.fileId ? '📎 ' + esc(x.fileName || 'File') + ' kept' : ''}</span></div>` +
+    `<div class="mt-3 rounded-lg border border-dashed border-slate-300 px-3.5 py-3 text-sm flex items-center gap-3 flex-wrap"><label class="font-semibold text-brand-600 hover:underline cursor-pointer"><input type="file" accept="application/pdf,image/*" multiple class="hidden" onchange="agDocFile(this)"><span id="agd-act">${x.fileId ? 'Change link' : '🔗 Add link to a file'}</span></label><span id="agd-info" class="text-xs text-slate-500">${x.fileId ? '📎 ' + esc(x.fileName || 'File') + ' kept' : ''}</span></div>` +
     vFoot('Save', `agDocSave('${id}', ${i})`, i >= 0 ? `agDocDelete('${id}', ${i})` : ''));
 }
 async function agDocFile(input){ const files = [...input.files]; input.value = ''; if(!files.length) return; const info = document.getElementById('agd-info'); info.textContent = 'Preparing…';
-  try{ agDocAtt = await agPrepare(files); info.textContent = '📎 ' + agAttText(agDocAtt); document.getElementById('agd-act').textContent = 'Replace file'; }catch(e){ agDocAtt = null; info.textContent = 'Could not attach: ' + (e && e.message ? e.message : e); } }
+  try{ agDocAtt = await agPrepare(files); info.textContent = '📎 ' + agAttText(agDocAtt); document.getElementById('agd-act').textContent = 'Change link'; }catch(e){ agDocAtt = null; info.textContent = 'Could not attach: ' + (e && e.message ? e.message : e); } }
 async function agDocSave(id, i){
   const d = docById(id); if(!d) return; const o = vehFormObj(document.getElementById('vform')), t = agTrack(d), docs = (t.docs || []).map(z => Object.assign({}, z));
   const link = i >= 0 ? (docs[i].link || '') : '';
@@ -12765,11 +12876,11 @@ function agAmendEdit(id, i){
       vTa('Summary of the changes', 'note', a.note || '', { span:'sm:col-span-2', rows:4, ph:'e.g. Term extended by 2 years until 31st July 2025; rent revised to MVR 7,500 per month from 1st August 2023; all other terms unchanged.' }) +
       vTa('Other details / remarks', 'remarks', a.remarks || '', { span:'sm:col-span-2', rows:2 })) +
     vSec('Document') + (a.link && vSafeUrl(a.link) ? `<div class="text-[11px] text-slate-400 mb-2">Saved earlier as a link: ${vLink(a.link, 'open')}</div>` : '') +
-    `<div class="mt-3 rounded-lg border border-dashed border-slate-300 px-3.5 py-3 text-sm flex items-center gap-3 flex-wrap"><label class="font-semibold text-brand-600 hover:underline cursor-pointer"><input type="file" accept="application/pdf,image/*" multiple class="hidden" onchange="agAmFile(this)"><span id="aga-act">${a.fileId ? 'Replace file' : '📎 Attach the amendment (PDF)'}</span></label><span id="aga-info" class="text-xs text-slate-500">${a.fileId ? '📎 ' + esc(a.fileName || 'File') + ' kept' : ''}</span></div>` +
+    `<div class="mt-3 rounded-lg border border-dashed border-slate-300 px-3.5 py-3 text-sm flex items-center gap-3 flex-wrap"><label class="font-semibold text-brand-600 hover:underline cursor-pointer"><input type="file" accept="application/pdf,image/*" multiple class="hidden" onchange="agAmFile(this)"><span id="aga-act">${a.fileId ? 'Change link' : '🔗 Add link to the amendment'}</span></label><span id="aga-info" class="text-xs text-slate-500">${a.fileId ? '📎 ' + esc(a.fileName || 'File') + ' kept' : ''}</span></div>` +
     vFoot('Save', `agAmendSave('${id}', ${i})`, i >= 0 ? `agAmendDelete('${id}', ${i})` : ''), true);
 }
 async function agAmFile(input){ const files = [...input.files]; input.value = ''; if(!files.length) return; const info = document.getElementById('aga-info'); info.textContent = 'Preparing…';
-  try{ agAmAtt = await agPrepare(files); info.textContent = '📎 ' + agAttText(agAmAtt); document.getElementById('aga-act').textContent = 'Replace file'; }catch(e){ agAmAtt = null; info.textContent = 'Could not attach: ' + (e && e.message ? e.message : e); } }
+  try{ agAmAtt = await agPrepare(files); info.textContent = '📎 ' + agAttText(agAmAtt); document.getElementById('aga-act').textContent = 'Change link'; }catch(e){ agAmAtt = null; info.textContent = 'Could not attach: ' + (e && e.message ? e.message : e); } }
 async function agAmendSave(id, i){
   const d = docById(id); if(!d) return; const o = vehFormObj(document.getElementById('vform')), t = agTrack(d), list = t.amendments.map(z => Object.assign({}, z));
   const link = i >= 0 ? (list[i].link || '') : '';
@@ -13493,7 +13604,7 @@ function openDocEdit(id, k, torK){
       vSec('EXCO') + vGrid(2, t.fields.slice(3).map(f => docField(f, x)).join('')) + vSec('File')
      : vSec(t.label + ' details') + vGrid(2, t.fields.map(f => docField(f, x)).join('')) +
     vSec('Summary and file') + vGrid(2, vTa(k === 'minutes' ? 'Summary of discussion' : 'Summary', 'summary', d ? d.summary : '', { span:'sm:col-span-2', rows:3 }))) +
-    (k === 'agreement' ? (d && d.link && vSafeUrl(d.link) ? `<div class="text-[11px] text-slate-400 mt-2">Saved earlier as a link: ${vLink(d.link, 'open')}</div>` : '') + agFileRow(d) : `<div class="mt-3.5"><label class="${VEH_LBL}">File</label>${attRow('docfile', d && d.docFile, 'Attach the file (PDF or photo)', d && d.link)}</div>`) +
+    (k === 'agreement' ? (d && d.link && vSafeUrl(d.link) ? `<div class="text-[11px] text-slate-400 mt-2">Saved earlier as a link: ${vLink(d.link, 'open')}</div>` : '') + agFileRow(d) : `<div class="mt-3.5"><label class="${VEH_LBL}">File</label>${attRow('docfile', d && d.docFile, 'Attach the file', d && d.link)}</div>`) +
     vFoot(d ? 'Save' : 'Register', `saveDoc('${id || ''}', '${k}')`, d && canManageInventory() ? `deleteDoc('${id}')` : ''), true);
 }
 async function saveDoc(id, k){
@@ -14472,7 +14583,7 @@ function baDetail(r){
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">${card('Current Balance', vMoney(t.balance), t.balance < 0 ? 'text-rose-600' : 'text-emerald-700')}${card('Total Spent', vMoney(t.spent))}${card('Total Received', vMoney(t.received))}${card('Pending Invoice', fmtNum(t.pending), t.pending ? 'text-amber-600' : 'text-slate-900')}</div>
     ${vPanel('Entries', ed ? `<button onclick="openBaEntry('${r.id}', '', 'Received')" class="text-xs font-semibold text-brand-600 hover:underline mr-3">+ Money received</button><button onclick="openBaEntry('${r.id}')" class="text-xs font-semibold text-brand-600 hover:underline">+ Payment (transferred)</button>` : '',
       es.length ? `<div class="overflow-x-auto"><table class="w-full text-sm">${vTHead([{ t:'Date' }, { t:'Staff Name / Department' }, { t:'Type' }, { t:'Amount', n:1 }, { t:'Details' }, { t:'Invoice' }, { t:'Net', n:1 }, { t:'Remarks' }])}<tbody>${rows}</tbody></table></div>` : vEmpty('No entries yet. Add the money received, then each payment with its invoice.'))}
-    ${ed ? `<div class="flex justify-end gap-4 mb-8 text-xs font-semibold">${r.status === 'Settled' ? `${!(r.slip && r.slip.fileId) ? `<button onclick="openBaClose('${r.id}')" class="text-brand-600 hover:underline">📎 Attach balance slip</button>` : ''}<button onclick="baSetStatus('${r.id}', 'Open')" class="text-brand-600 hover:underline">Reopen</button>` : `<button onclick="openBaClose('${r.id}')" class="${VEH_BTN} bg-brand-600 text-white hover:bg-brand-700 !py-1.5">Mark as settled</button>`}${canManageInventory() ? `<button onclick="deleteBa('${r.id}')" class="text-rose-600 hover:underline">Delete</button>` : ''}</div>` : ''}`;
+    ${ed ? `<div class="flex justify-end gap-4 mb-8 text-xs font-semibold">${r.status === 'Settled' ? `${!(r.slip && r.slip.fileId) ? `<button onclick="openBaClose('${r.id}')" class="text-brand-600 hover:underline">🔗 Add link to balance slip</button>` : ''}<button onclick="baSetStatus('${r.id}', 'Open')" class="text-brand-600 hover:underline">Reopen</button>` : `<button onclick="openBaClose('${r.id}')" class="${VEH_BTN} bg-brand-600 text-white hover:bg-brand-700 !py-1.5">Mark as settled</button>`}${canManageInventory() ? `<button onclick="deleteBa('${r.id}')" class="text-rose-600 hover:underline">Delete</button>` : ''}</div>` : ''}`;
 }
 function baNextNo(date){ const y = String(date || vToday()).slice(0, 4), n = (state.businessAdvances || []).filter(r => String(r.no || '').startsWith('BA-' + y + '-')).length + 1; return 'BA-' + y + '-' + String(n).padStart(3, '0'); }
 function openBaForm(id){
@@ -14507,7 +14618,7 @@ function openBaClose(id){
     (t.balance < 0 ? `<div class="rounded-lg bg-rose-50 text-rose-700 text-sm px-4 py-2.5 mb-4">More was spent than received — the balance is negative, so nothing is returned.</div>` : '') +
     vGrid(2, vF('Date returned', 'date', vToday(), 'date', { req:1 }) + vF('Amount returned (MVR)', 'amount', bal ? pcRound(bal).toFixed(2) : '0', 'number', { attrs:' step="0.01" min="0"' }) +
       vF('Slip / transfer reference', 'ref', '', 'text', { span:'sm:col-span-2', attrs:' placeholder="e.g. bank deposit or transfer number"' })) +
-    `<div class="mt-3 rounded-lg border border-dashed border-slate-300 px-3.5 py-3 text-sm"><label class="font-semibold text-brand-600 hover:underline cursor-pointer"><input type="file" accept="application/pdf,image/*" multiple class="hidden" onchange="baSlipChosen(this)">Attach the balance slip (PDF or photo)</label> <span id="ba-slip-info" class="text-slate-500 text-xs ml-2">${bal > 0 ? 'Required when money is returned' : 'Optional'}</span></div>` +
+    `<div class="mt-3 rounded-lg border border-dashed border-slate-300 px-3.5 py-3 text-sm"><label class="font-semibold text-brand-600 hover:underline cursor-pointer"><input type="file" accept="application/pdf,image/*" multiple class="hidden" onchange="baSlipChosen(this)">Attach the balance slip</label> <span id="ba-slip-info" class="text-slate-500 text-xs ml-2">${bal > 0 ? 'Required when money is returned' : 'Optional'}</span></div>` +
     vFoot(settled ? 'Save slip' : 'Settle advance', `saveBaClose('${id}')`), true);
 }
 async function baSlipChosen(input){
@@ -14522,7 +14633,7 @@ async function saveBaClose(id){
   const btn = document.getElementById('vf-save'); if(btn) btn.disabled = true;
   const by = authUser ? authUser.name : '', old = r.slip && r.slip.fileId;
   let slip = { date:o.date, amount:amt, ref:String(o.ref || '').trim(), by, at:Date.now() };
-  if(baSlipAtt && baSlipAtt.pages){ const fid = uid(); await pcFileSave(fid, { id:fid, voucher:(r.no || '') + ' balance slip', name:baSlipAtt.name, pages:baSlipAtt.pages, at:Date.now() }); Object.assign(slip, { fileId:fid, fileName:baSlipAtt.name, filePages:baSlipAtt.pages.length }); }
+  if(baSlipAtt && baSlipAtt.pages){ const fid = baSlipAtt.link ? lkEnc(baSlipAtt.link) : uid(); if(!baSlipAtt.link) await pcFileSave(fid, { id:fid, voucher:(r.no || '') + ' balance slip', name:baSlipAtt.name, pages:baSlipAtt.pages, at:Date.now() }); Object.assign(slip, { fileId:fid, fileName:baSlipAtt.name, filePages:baSlipAtt.pages.length }); }
   // the money paid back is an entry, so the balance comes to zero (once only)
   let entries = (r.entries || []).filter(e => e.type !== 'Returned');
   if(amt > 0) entries = entries.concat([{ uid:uid(), at:Date.now(), date:o.date, party:r.holder + (r.department ? ' / ' + r.department : ''), type:'Returned', amount:amt, details:'Balance returned', invoice:'', remarks:slip.ref, fileId:slip.fileId || '', fileName:slip.fileName || '', filePages:slip.filePages || 0 }]);
@@ -14582,28 +14693,28 @@ function openBaExp(id){
   const step = (n, title, body) => `<div class="flex gap-3.5 rounded-lg border border-slate-200 p-4 mb-3"><span class="w-7 h-7 rounded-full bg-brand-600 text-white text-sm font-bold inline-flex items-center justify-center shrink-0">${n}</span><div class="flex-1 min-w-0"><div class="text-sm font-bold text-slate-900 mb-1">${title}</div>${body}</div></div>`;
   openModal('Expenditure report — ' + (r.no || ''),
     step(1, 'Download the report', `<p class="text-xs text-slate-500 mb-2.5">A PDF on the letterhead: summary, spending by budget category and every payment, with space to sign.</p>${vBtnPrimary('⬇ Download report', `baExpDownload('${id}', this)`)}`) +
-    step(2, 'Submit the signed report', `<p class="text-xs text-slate-500 mb-2.5">${sr ? `Attached by ${esc(sr.by || '—')}${sr.at ? ' on ' + esc(fmtDT(sr.at)) : ''}.` : 'Print it, have it signed, then attach the scan or a photo.'}</p><div class="flex items-center gap-3 flex-wrap">${ed ? `<label class="${VEH_BTN} border border-slate-300 text-slate-700 hover:bg-slate-50 cursor-pointer">${sr ? 'Replace signed report' : '📎 Attach signed report'}<input type="file" accept="application/pdf,image/*" multiple class="hidden" onchange="baSignedChosen(this, '${id}', true)"></label>` : ''}${sr ? `<button onclick="openBaSigned('${id}')" class="text-sm font-semibold text-brand-600 hover:underline">View signed report</button>` : ''}</div><div id="ba-signed-info" class="text-xs text-slate-500 mt-2"></div>`));
+    step(2, 'Submit the signed report', `<p class="text-xs text-slate-500 mb-2.5">${sr ? `Attached by ${esc(sr.by || '—')}${sr.at ? ' on ' + esc(fmtDT(sr.at)) : ''}.` : 'Print it, have it signed, then attach the scan or a photo.'}</p><div class="flex items-center gap-3 flex-wrap">${ed ? `<label class="${VEH_BTN} border border-slate-300 text-slate-700 hover:bg-slate-50 cursor-pointer">${sr ? 'Change signed report link' : '🔗 Add link to signed report'}<input type="file" accept="application/pdf,image/*" multiple class="hidden" onchange="baSignedChosen(this, '${id}', true)"></label>` : ''}${sr ? `<button onclick="openBaSigned('${id}')" class="text-sm font-semibold text-brand-600 hover:underline">View signed report</button>` : ''}</div><div id="ba-signed-info" class="text-xs text-slate-500 mt-2"></div>`));
 }
 // the expenditure report, once printed and signed, is scanned and kept with the advance
 async function baSignedChosen(input, id, inPopup){
   const r = baById(id), files = [...(input.files || [])]; input.value = ''; if(!r || !files.length || !baCanEdit(r)) return;
   const info = document.getElementById('ba-signed-info'); if(info) info.textContent = 'Uploading…'; else toast('Reading the signed report…');
   try{
-    const att = await pcPrepareAttachment(files), fid = uid(), old = r.signedReport && r.signedReport.fileId;
-    await pcFileSave(fid, { id:fid, voucher:(r.no || '') + ' signed expenditure report', name:att.name, pages:att.pages, at:Date.now() });
+    const att = await pcPrepareAttachment(files), fid = files[0] && files[0].isLink ? lkEnc(files[0].link) : uid(), old = r.signedReport && r.signedReport.fileId;
+    if(!att.link) await pcFileSave(fid, { id:fid, voucher:(r.no || '') + ' signed expenditure report', name:att.name, pages:att.pages, at:Date.now() });
     await vehSave('businessAdvances', { id, signedReport:{ fileId:fid, fileName:att.name, filePages:att.pages.length, at:Date.now(), by:authUser ? authUser.name : '' } });
     if(old) pcFileDelete(old); rerenderMain(); toast('Signed expenditure report attached.'); if(inPopup) openBaExp(id);
   }catch(e){ toast('That file could not be attached — try a PDF or a photo.', true); }
 }
 async function openBaSigned(id){
-  const r = baById(id); if(!r || !r.signedReport || !r.signedReport.fileId) return; const t = 'Signed expenditure report — ' + (r.no || '');
+  const r = baById(id); if(!r || !r.signedReport || !r.signedReport.fileId) return; if(lkIs(r.signedReport.fileId)){ lkOpen(r.signedReport.fileId); return; } const t = 'Signed expenditure report — ' + (r.no || '');
   openModal(t, '<div class="text-sm text-slate-500">Loading…</div>', true);
   let data = null; try{ data = await pcFileLoad(r.signedReport.fileId); }catch(err){}
   openModal(t, data && data.pages ? `${attPdfBar(r.signedReport.fileId, 'Signed expenditure report ' + (r.no || ''))}<div class="space-y-3">${data.pages.map((p, i) => `<img src="${p.jpeg}" alt="Page ${i + 1}" class="w-full rounded-lg border border-slate-200">`).join('')}</div>${baCanEdit(r) ? `<div class="flex justify-end mt-4"><button onclick="baSignedRemove('${id}')" class="text-xs font-semibold text-rose-600 hover:underline">Remove the signed report</button></div>` : ''}` : vEmpty('The file could not be loaded.'), true);
 }
 function baSignedRemove(id){ const r = baById(id); if(!r || !baCanEdit(r) || !r.signedReport) return; confirmAction('Remove the signed expenditure report?', async () => { const f = r.signedReport.fileId; await vehSave('businessAdvances', { id, signedReport:null }); if(f) pcFileDelete(f); closeModal(); toast('Removed.'); }); }
 async function openBaSlip(id){
-  const r = baById(id); if(!r || !r.slip || !r.slip.fileId) return; const t = 'Balance slip — ' + (r.no || '');
+  const r = baById(id); if(!r || !r.slip || !r.slip.fileId) return; if(lkIs(r.slip.fileId)){ lkOpen(r.slip.fileId); return; } const t = 'Balance slip — ' + (r.no || '');
   openModal(t, '<div class="text-sm text-slate-500">Loading the slip…</div>', true);
   let data = null; try{ data = await pcFileLoad(r.slip.fileId); }catch(err){}
   openModal(t, data && data.pages ? `<div class="text-xs text-slate-500 mb-3">${esc([r.slip.amount != null ? fmtMVR(r.slip.amount) + ' returned' : '', r.slip.date && baDate(r.slip.date), r.slip.ref].filter(Boolean).join(' · '))}</div>${attPdfBar(r.slip.fileId, 'Balance slip ' + (r.no || ''))}<div class="space-y-3">${data.pages.map((p, i) => `<img src="${p.jpeg}" alt="Slip page ${i + 1}" class="w-full rounded-lg border border-slate-200">`).join('')}</div>` : vEmpty('The slip could not be loaded.'), true);
@@ -14621,7 +14732,7 @@ function openBaEntry(id, euid, type){
       vF('Amount (MVR)', 'amount', d.amount == null ? '' : d.amount, 'number', { req:1, attrs:' step="0.01" min="0"' }) + vS('Invoice status', 'invoice', [['', '— Not needed'], ['Pending', 'Pending'], ['Received', 'Received']], d.invoice || '') +
       vS('Expense category', 'category', [['', '— Not set (Other)']].concat(BA_CATS.map(c => [c, c])), baCat(d.category)) + vF('Voucher no. (optional)', 'voucher', d.voucher || '', 'text') +
       vTa('Details', 'details', d.details || '', { rows:3, span:'sm:col-span-2', ph:'Items bought — one per line' }) + (AI_READ_URL ? `<div class="sm:col-span-2 -mt-2"><button type="button" onclick="aiTidyField(this, 'details')" class="text-xs font-semibold text-brand-600 hover:underline">Tidy the details with AI</button></div>` : '') + vF('Remarks (invoice no.)', 'remarks', d.remarks || '', 'text') + (d.link && vSafeUrl(d.link) ? `<div class="text-[11px] text-slate-400 self-end pb-3">Saved earlier as a link: ${vLink(d.link, 'open')}</div>` : '')) +
-    `<div class="mt-3 rounded-lg border border-dashed border-slate-300 px-3.5 py-3 text-sm"><div class="flex items-center gap-3 flex-wrap"><label class="font-semibold text-brand-600 hover:underline cursor-pointer"><input type="file" accept="application/pdf,image/*" multiple class="hidden" onchange="baFileChosen(this, '${id}', '${euid || ''}')"><span id="ba-att-act">${e && e.fileId ? 'Replace invoice file' : '📎 Attach the invoice (PDF or photo)'}</span></label>
+    `<div class="mt-3 rounded-lg border border-dashed border-slate-300 px-3.5 py-3 text-sm"><div class="flex items-center gap-3 flex-wrap"><label class="font-semibold text-brand-600 hover:underline cursor-pointer"><input type="file" accept="application/pdf,image/*" multiple class="hidden" onchange="baFileChosen(this, '${id}', '${euid || ''}')"><span id="ba-att-act">${e && e.fileId ? 'Change invoice link' : '🔗 Add link to the invoice'}</span></label>
       <span id="ba-att-info" class="text-slate-500 text-xs">${e && e.fileId ? '📎 ' + esc(e.fileName || 'Invoice') + ' · ' + (e.filePages || 1) + ' page' + ((e.filePages || 1) === 1 ? '' : 's') + ' kept' : ''}</span><button type="button" id="ba-att-view" onclick="attViewObj(baAtt, '${e && e.fileId ? esc(e.fileId) : ''}', 'Invoice', this)" class="text-xs font-semibold text-brand-600 hover:underline ${e && e.fileId ? '' : 'hidden'}">👁 View</button>${e && e.fileId ? `<button type="button" id="ba-att-rm" onclick="baAttRemove()" class="text-xs text-slate-400 hover:text-rose-600">Remove file</button>` : ''}</div>
       <div id="ba-att-status" class="text-[11.5px] text-slate-400 mt-1">Attaching marks the invoice as received and fills the empty boxes from it.</div></div>` +
     vFoot(e ? 'Save' : 'Add entry', `saveBaEntry('${id}', '${euid || ''}')`, e ? `deleteBaEntry('${id}', '${euid}')` : ''), true);
@@ -14631,7 +14742,7 @@ function baAttRemove(){ baAtt = { remove:true }; document.getElementById('ba-att
 async function baFileChosen(input, id, euid){
   const files = [...input.files]; input.value = ''; if(!files.length) return; const st = document.getElementById('ba-att-status'), f = document.getElementById('vform');
   st.textContent = 'Reading the invoice file…';
-  try{ const att = await pcPrepareAttachment(files); baAtt = att; { const vb = document.getElementById('ba-att-view'); if(vb) vb.classList.remove('hidden'); } document.getElementById('ba-att-info').textContent = '📎 ' + att.name + ' · ' + att.pages.length + ' page' + (att.pages.length === 1 ? '' : 's') + ' (saved with the entry)'; document.getElementById('ba-att-act').textContent = 'Replace invoice file'; }
+  try{ const att = await pcPrepareAttachment(files); baAtt = att; { const vb = document.getElementById('ba-att-view'); if(vb) vb.classList.remove('hidden'); } document.getElementById('ba-att-info').textContent = '📎 ' + att.name + ' · ' + att.pages.length + ' page' + (att.pages.length === 1 ? '' : 's') + ' (saved with the entry)'; document.getElementById('ba-att-act').textContent = 'Change invoice link'; }
   catch(e){ st.textContent = 'Could not attach that file: ' + (e && e.message ? e.message : e); return; }
   if(f.invoice.value !== 'Received') f.invoice.value = 'Received';
   try{ const got = pcParseInvoiceText(await pcReadInvoiceFile(files[0], m => { st.textContent = m; })); let n = 0;
@@ -14648,7 +14759,7 @@ async function saveBaEntry(id, euid){
   const btn = document.getElementById('vf-save'); if(btn) btn.disabled = true;
   const drop = [];
   try{
-    if(baAtt && baAtt.pages){ const fid = uid(); await pcFileSave(fid, { id:fid, voucher:r.no || '', name:baAtt.name, pages:baAtt.pages, at:Date.now() }); if(e.fileId) drop.push(e.fileId); e.fileId = fid; e.filePages = baAtt.pages.length; e.fileName = baAtt.name; }
+    if(baAtt && baAtt.pages){ const fid = baAtt.link ? lkEnc(baAtt.link) : uid(); if(!baAtt.link) await pcFileSave(fid, { id:fid, voucher:r.no || '', name:baAtt.name, pages:baAtt.pages, at:Date.now() }); if(e.fileId) drop.push(e.fileId); e.fileId = fid; e.filePages = baAtt.pages.length; e.fileName = baAtt.name; }
     else if(baAtt && baAtt.remove && e.fileId){ drop.push(e.fileId); delete e.fileId; delete e.filePages; delete e.fileName; }
   }catch(err){ if(btn) btn.disabled = false; return vFail('The invoice file could not be saved: ' + (err && err.message ? err.message : err)); }
   if(!old) entries.push(e);
@@ -14660,7 +14771,7 @@ function deleteBaEntry(id, euid){
   confirmAction('Delete this entry (' + (e.party || '') + ', ' + fmtMVR(e.amount) + ')?', async () => { await vehSave('businessAdvances', { id, entries:(r.entries || []).filter(x => x.uid !== euid) }); if(e.fileId) pcFileDelete(e.fileId); closeModal(); toast('Entry deleted.'); });
 }
 async function openBaInvoice(id, euid){
-  const r = baById(id), e = r && (r.entries || []).find(x => x.uid === euid); if(!e || !e.fileId) return;
+  const r = baById(id), e = r && (r.entries || []).find(x => x.uid === euid); if(!e || !e.fileId) return; if(lkIs(e.fileId)){ lkOpen(e.fileId); return; }
   openModal('Invoice — ' + (e.party || ''), '<div class="text-sm text-slate-500">Loading the invoice file…</div>', true);
   let data = null; try{ data = await pcFileLoad(e.fileId); }catch(err){}
   openModal('Invoice — ' + (e.party || ''), data && data.pages ? `<div class="text-xs text-slate-500 mb-3">${esc([e.remarks, fmtMVR(e.amount), baDate(e.date)].filter(Boolean).join(' · '))}</div>${attPdfBar(e.fileId, 'Invoice ' + (e.remarks || e.party || ''))}<div class="space-y-3">${data.pages.map((p, i) => `<img src="${p.jpeg}" alt="Invoice page ${i + 1}" class="w-full rounded-lg border border-slate-200">`).join('')}</div>` : vEmpty('The invoice file could not be loaded.'), true);
@@ -15019,7 +15130,7 @@ function clWeekPanel(loc, week){
         <button onclick="clPdf('${esc(loc.id)}', '${week}', true, this)" class="text-brand-600 hover:underline">Download filled (PDF)</button>
         <button onclick="clDocx('${esc(loc.id)}', '${week}', false, this)" class="text-brand-600 hover:underline">Blank (Word)</button>
         <button onclick="clDocx('${esc(loc.id)}', '${week}', true, this)" class="text-brand-600 hover:underline">Filled (Word)</button>
-        <button onclick="openClLink('${esc(loc.id)}', '${week}')" class="text-brand-600 hover:underline">${clSigned(sh) ? 'Change signed copy' : '📎 Attach signed copy'}</button>
+        <button onclick="openClLink('${esc(loc.id)}', '${week}')" class="text-brand-600 hover:underline">${clSigned(sh) ? 'Change signed copy' : '🔗 Add link to signed copy'}</button>
         <button onclick="clSetComplete('${esc(loc.id)}', '${week}', ${sh && sh.complete ? 'false' : 'true'})" class="${sh && sh.complete ? 'text-slate-500' : 'text-emerald-600'} hover:underline">${sh && sh.complete ? 'Reopen week' : 'Mark week complete'}</button>
         ${canManageInventory() ? `<button onclick="openClSetup('${esc(loc.id)}')" class="text-slate-500 hover:text-brand-600 hover:underline">Rooms & tasks</button>` : ''}</div></div>
     ${S.rooms.length ? `<div class="overflow-x-auto"><table class="w-full text-sm min-w-[46rem]"><thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-400"><th class="py-2 pl-4 pr-2">Room</th><th class="py-2 px-2">Task</th>${dh}</tr></thead><tbody>
@@ -15049,7 +15160,7 @@ async function clSetComplete(locId, week, on){ const sh = await clEnsureSheet(lo
 function openClLink(locId, week){
   const sh = clSheet(locId, week);
   openModal('Signed checklist — ' + ((getLocation(locId) || {}).name || ''), vFormOpen + `<p class="text-sm text-slate-500 mb-4">Week of ${clWeekLabel(week)}. Attach the scanned or photographed signed checklist.</p>` +
-    `<label class="${VEH_LBL}">Signed checklist</label>${trAttRow('cl', sh && sh.docFile && sh.docFile.fileId ? sh.docFile : null, 'Attach the signed checklist (PDF or photo)')}` +
+    `<label class="${VEH_LBL}">Signed checklist</label>${trAttRow('cl', sh && sh.docFile && sh.docFile.fileId ? sh.docFile : null, 'Attach the signed checklist')}` +
     `${sh && sh.docUrl && vSafeUrl(sh.docUrl) ? `<div class="text-[11px] text-slate-400 mt-1">Saved earlier as a link: ${vLink(sh.docUrl, 'open')}</div>` : ''}<div class="mt-3.5">${vTa('Note', 'notes', sh ? sh.notes : '', { rows:2 })}</div>` +
     `<label class="mt-4 flex items-start gap-2.5 text-sm text-slate-700 cursor-pointer"><input type="checkbox" id="cl-complete" checked class="mt-1"><span><span class="font-semibold">Mark the week as completed</span><span class="block text-xs text-slate-400">The checklist is done and signed for this week.</span></span></label>` +
     vFoot('Save', `saveClLink('${esc(locId)}', '${week}')`));
@@ -15796,7 +15907,7 @@ function openTravelForm(id, scope){
   const prs = vehReqPRs(), pcs = state.pettyCash.slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
   openModal((t ? 'Edit ' : 'New ') + TR_SCOPES[scope].one + ' request', vFormOpen + `
     <datalist id="tr-people">${people}</datalist><datalist id="tr-countries">${trCountryOpts(scope)}</datalist><datalist id="tr-locations">${trLocationOpts(scope, country)}</datalist>
-    <div class="rounded-lg border border-dashed border-brand-300 bg-brand-50 px-4 py-3 mb-4"><label class="${VEH_LBL}">Signed travel request form</label>${attRow('form', t && t.formFile, 'Attach the signed travel request form (PDF or photo)', t && t.formUrl)}<div class="text-[11px] text-slate-500 mt-1">Attach it first — the details on the form are filled in below for you to check.</div></div>
+    <div class="rounded-lg border border-dashed border-brand-300 bg-brand-50 px-4 py-3 mb-4"><label class="${VEH_LBL}">Signed travel request form</label>${attRow('form', t && t.formFile, 'Attach the signed travel request form', t && t.formUrl)}<div class="text-[11px] text-slate-500 mt-1">Attach it first — the details on the form are filled in below for you to check.</div></div>
     ${vSec('Travel request')}
     ${vGrid(3, vS('Travel', 'scope', [['local', 'Local'], ['foreign', 'Foreign']], scope, null, { attrs:' onchange="trScopeRates(this.value)"' }) + vF('Form number', 'formNumber', t ? t.formNumber : trNextFormNo(), 'text', { attrs:' placeholder="FDC/TRF/' + vToday().slice(0, 4) + '/1"' }) + vF('Form date', 'formDate', t ? t.formDate : vToday(), 'date'))}
     <div class="mt-3.5">${vGrid(2, vF('Destination', 'destination', t ? t.destination : '', 'text', { req:1, span:'sm:col-span-2', attrs:' onchange="trDestChanged()" placeholder="K.Dhiffushi, Adh.Dhangethi & Adh.Omadhoo"' }) +
@@ -15827,8 +15938,8 @@ function openTravelForm(id, scope){
       ${vGrid(2, vF('Memo number', 'dsa.memoNo', d.memoNo || trNextMemoNo(), 'text') + vF('Memo date', 'dsa.memoDate', d.memoDate || vToday(), 'date') +
         vF('From', 'dsa.memoFrom', d.memoFrom != null ? d.memoFrom : S.memoFrom) + vF('To', 'dsa.memoTo', d.memoTo != null ? d.memoTo : S.memoTo) + vF('CC', 'dsa.memoCc', d.memoCc != null ? d.memoCc : S.memoCc) + '<div></div>' +
         vF('Signed by (name)', 'dsa.signName', d.signName != null ? d.signName : S.signName, 'text', { attrs:' list="tr-people"' }) + vF('Signatory designation', 'dsa.signDesig', d.signDesig != null ? d.signDesig : S.signDesig))}
-      <div class="mt-3.5"><label class="${VEH_LBL}">Signed memo</label>${attRow('memo', t && t.memoFile, 'Attach the signed memo (PDF or photo)', d.memoUrl)}</div>
-      <div class="mt-3.5"><label class="${VEH_LBL}">DSA payment slip <span class="font-normal text-slate-400">(confirms the DSA was paid)</span></label>${trAttRow('slip', t && t.slipFile, 'Attach the payment slip (PDF or photo)')}</div>
+      <div class="mt-3.5"><label class="${VEH_LBL}">Signed memo</label>${attRow('memo', t && t.memoFile, 'Attach the signed memo', d.memoUrl)}</div>
+      <div class="mt-3.5"><label class="${VEH_LBL}">DSA payment slip <span class="font-normal text-slate-400">(confirms the DSA was paid)</span></label>${trAttRow('slip', t && t.slipFile, 'Attach the payment slip')}</div>
     </div>
     ${vFoot(t ? 'Save changes' : 'Save request', `saveTravel('${t ? t.id : ''}')`, t && canManageInventory() ? `deleteTravel('${t.id}')` : '')}`, true);
   if(!t) trApplyRate(); else trDsaPreview();
@@ -15836,10 +15947,12 @@ function openTravelForm(id, scope){
 // signed travel request form / signed memo kept with the request (original PDF or photos), uploaded in the background
 const trAtt = {}, TR_ATT = { form:{ field:'formFile', name:'Signed travel request form' }, memo:{ field:'memoFile', name:'Signed memo' }, slip:{ field:'slipFile', name:'DSA payment slip' } };
 function trAttRow(k, f, label){ delete trAtt[k];
-  return `<div class="mt-2 rounded-lg border border-dashed border-slate-300 px-3.5 py-2.5 text-sm flex items-center gap-3 flex-wrap"><label class="font-semibold text-brand-600 hover:underline cursor-pointer"><input type="file" accept="application/pdf,image/*" multiple class="hidden" onchange="trAttPick(this, '${k}')"><span id="tr-att-act-${k}">${f ? 'Replace the attached file' : '📎 ' + label}</span></label><span id="tr-att-info-${k}" class="text-xs text-slate-500">${f ? '📎 ' + esc(f.fileName || 'File') + ' kept' : ''}</span><span class="flex-1"></span><button type="button" id="tr-att-view-${k}" onclick="event.stopPropagation(); attViewAny('${k}', '${f && f.fileId ? esc(f.fileId) : ''}', '${esc(String(label || '').replace(/^Attach (the )?/i, '').replace(/'/g, ''))}', this)" class="text-xs font-semibold text-brand-600 hover:underline ${f && f.fileId ? '' : 'hidden'}">👁 View</button></div>`; }
+  return `<div class="mt-2 rounded-lg border border-dashed border-slate-300 px-3.5 py-2.5 text-sm flex items-center gap-3 flex-wrap"><label class="font-semibold text-brand-600 hover:underline cursor-pointer"><input type="file" accept="application/pdf,image/*" multiple class="hidden" onchange="trAttPick(this, '${k}')"><span id="tr-att-act-${k}">${f ? 'Change the link' : '📎 ' + label}</span></label><span id="tr-att-info-${k}" class="text-xs text-slate-500">${f ? '📎 ' + esc(f.fileName || 'File') + ' kept' : ''}</span><span class="flex-1"></span><button type="button" id="tr-att-view-${k}" onclick="event.stopPropagation(); attViewAny('${k}', '${f && f.fileId ? esc(f.fileId) : ''}', '${esc(String(label || '').replace(/^Attach (the )?/i, '').replace(/'/g, ''))}', this)" class="text-xs font-semibold text-brand-600 hover:underline ${f && f.fileId ? '' : 'hidden'}">👁 View</button></div>`; }
 // View on any attachment box: the file just chosen (not saved yet) or the one kept — opened in a new tab so the form stays as it is
 function attViewAny(k, fid, title, btn){ attViewObj(trAtt[k], fid, title, btn); }
 function attViewObj(a, fid, title, btn){
+  if(a && a.link){ lkOpenUrl(a.link); return; }
+  if(lkIs(fid)){ lkOpen(fid); return; }
   if(a && (a.pdf || (a.pages && a.pages.length))){ const w = window.open('', '_blank'); if(a.pdf){ const url = URL.createObjectURL(new Blob([a.bytes], { type:'application/pdf' })); if(w) w.location.href = url; else window.open(url, '_blank'); return; }
     const html = `<!doctype html><title>${esc(a.name || title)}</title><body style="margin:0;background:#525659;text-align:center">${(a.pages || []).map(p => `<img src="${p.jpeg}" style="max-width:100%;margin:12px auto;display:block;box-shadow:0 2px 8px #0006">`).join('')}</body>`;
     if(w){ w.document.write(html); w.document.close(); } return; }
@@ -15945,6 +16058,7 @@ async function prReadForm(file, info){
 }
 let prReadApprovals = null;
 async function attReadInto(k, file, info){
+  if(!file || file.isLink) return;
   if(k === 'pr-pr') return prReadForm(file, info);
   if(k === 'form' && document.getElementById('tr-people-box')) return trReadInto(file, info);
   const map = attReadMap(k); if(!map || !file) return;
@@ -15965,7 +16079,7 @@ async function attReadInto(k, file, info){
   say(filled.length ? 'filled from it: ' + filled.join(', ') + ' — please check' : 'nothing new to fill from it');
 }
 async function trAttPick(input, k){ const files = [...input.files]; input.value = ''; if(!files.length) return; const info = document.getElementById('tr-att-info-' + k); info.textContent = 'Preparing…';
-  try{ trAtt[k] = await agPrepare(files); info.textContent = '📎 ' + agAttText(trAtt[k]) + ' (saved when you press Save)'; document.getElementById('tr-att-act-' + k).textContent = 'Replace file'; const vb = document.getElementById('tr-att-view-' + k); if(vb) vb.classList.remove('hidden'); if(k === 'pcform') pcRequesterChanged(); attReadInto(k, files[0], info); }catch(e){ delete trAtt[k]; info.textContent = 'Could not attach: ' + (e && e.message ? e.message : e); } }
+  try{ trAtt[k] = await agPrepare(files); info.textContent = '📎 ' + agAttText(trAtt[k]) + ' (saved when you press Save)'; document.getElementById('tr-att-act-' + k).textContent = 'Change link'; const vb = document.getElementById('tr-att-view-' + k); if(vb) vb.classList.remove('hidden'); if(k === 'pcform') pcRequesterChanged(); attReadInto(k, files[0], info); }catch(e){ delete trAtt[k]; info.textContent = 'Could not attach: ' + (e && e.message ? e.message : e); } }
 async function trBgUpload(id, k, att){
   const key = uid(); agUploads[key] = { name:att.name, f:0 }; agUploadBar(); const field = TR_ATT[k].field;
   try{ const t0 = trById(id), st = await agStore(att, (t0 && (k === 'form' ? t0.formNumber : (t0.dsa || {}).memoNo)) || '', f => { agUploads[key].f = f; agUploadBar(); });
@@ -16036,7 +16150,7 @@ function openTravelDetail(id){
       ${groups.map(([c, gp]) => { const lines = trDsaLines(t, gp[0]), per = trDsaPerPerson(t, gp[0]); return `${split ? `<div class="text-xs font-semibold text-slate-500 mt-1">${esc(c)}</div>` : ''}<table class="w-full text-sm mb-3"><thead><tr class="text-[11px] uppercase tracking-wide text-slate-400 text-left"><th class="py-1.5">Allowance</th><th class="py-1.5 text-right">Rate (${esc(cur)})</th><th class="py-1.5 text-right">Days</th><th class="py-1.5 text-right">Total</th></tr></thead><tbody>${lines.map(l => `<tr class="border-t border-slate-100"><td class="py-1.5">${l.label}</td><td class="py-1.5 text-right num">${pcMoneyPlain(l.rate)}</td><td class="py-1.5 text-right num">${l.lump ? '—' : l.days}</td><td class="py-1.5 text-right num">${pcMoneyPlain(l.total)}</td></tr>`).join('')}
         <tr class="border-t border-slate-200 font-semibold"><td class="py-1.5" colspan="3">Per person${gp.length > 1 ? ' × ' + gp.length : ''}</td><td class="py-1.5 text-right num">${trMoney(cur, pcRound(per * Math.max(1, gp.length)))}</td></tr></tbody></table>`; }).join('')}
       ${split ? `<div class="text-sm font-semibold text-slate-800 text-right mb-3">Total DSA ${trMoney(cur, trDsaTotal(t))}</div>` : ''}
-      <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">${item('Memo', esc(d.memoNo || '—'))}${item('Memo date', d.memoDate ? vDate(d.memoDate) : '—')}${item('Signed memo', (d.memoUrl ? vLink(d.memoUrl, 'Open') : '') + (t.memoFile && t.memoFile.fileId ? `<button onclick="trOpenFile('${t.id}', 'memo')" class="${d.memoUrl ? 'ml-3 ' : ''}text-brand-600 hover:underline">📎 ${esc(t.memoFile.fileName || 'Memo')}</button>` : '') || '<span class="text-amber-600">Not linked</span>')}${item('Payment slip', trDsaPaid(t) ? `<button onclick="trOpenFile('${t.id}', 'slip')" class="text-emerald-700 hover:underline">✓ Paid · 📎 ${esc(t.slipFile.fileName || 'Slip')}</button>` : `<label class="text-brand-600 hover:underline cursor-pointer"><input type="file" accept="application/pdf,image/*" multiple class="hidden" onchange="trQuickSlip(this, '${t.id}')">📎 Attach slip</label>`)}</div>`}
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">${item('Memo', esc(d.memoNo || '—'))}${item('Memo date', d.memoDate ? vDate(d.memoDate) : '—')}${item('Signed memo', (d.memoUrl ? vLink(d.memoUrl, 'Open') : '') + (t.memoFile && t.memoFile.fileId ? `<button onclick="trOpenFile('${t.id}', 'memo')" class="${d.memoUrl ? 'ml-3 ' : ''}text-brand-600 hover:underline">📎 ${esc(t.memoFile.fileName || 'Memo')}</button>` : '') || '<span class="text-amber-600">Not linked</span>')}${item('Payment slip', trDsaPaid(t) ? `<button onclick="trOpenFile('${t.id}', 'slip')" class="text-emerald-700 hover:underline">✓ Paid · 📎 ${esc(t.slipFile.fileName || 'Slip')}</button>` : `<label class="text-brand-600 hover:underline cursor-pointer"><input type="file" accept="application/pdf,image/*" multiple class="hidden" onchange="trQuickSlip(this, '${t.id}')">🔗 Add link to slip</label>`)}</div>`}
     </div>
     ${t.comments ? `<div class="text-sm text-slate-600 mb-5"><span class="text-slate-400">Comments:</span> ${esc(t.comments)}</div>` : ''}
     <div class="flex items-center justify-end gap-4 pt-3 border-t border-slate-100">${canManageInventory() ? act('Delete', `deleteTravel('${t.id}')`, 'text-slate-400 hover:text-rose-600') : ''}${act('Edit request', `openTravelForm('${t.id}')`)}</div>`, true);
@@ -16836,7 +16950,7 @@ function openUtBill(id, accId, type){
     '<div id="ut-calc" class="text-[11.5px] text-slate-400 mt-1.5"></div>'
     : vSec('Usage') + vGrid(2, vF(UT_TYPES[tp].usageLabel || 'Usage', 'units', d.units, 'number') + '<input type="hidden" name="prevReading" value=""><input type="hidden" name="currReading" value="">')) +
     vSec('Amount and payment') +
-    vGrid(2, vF('Amount (MVR)', 'amount', d.amount, 'number', { req:1 }) + `<div><label class="${VEH_LBL}">Invoice file</label>${attRow('utdoc', d.docFile, 'Attach the invoice (PDF or photo)', d.docUrl)}</div>` +
+    vGrid(2, vF('Amount (MVR)', 'amount', d.amount, 'number', { req:1 }) + `<div><label class="${VEH_LBL}">Invoice file</label>${attRow('utdoc', d.docFile, 'Add link to the invoice', d.docUrl)}</div>` +
       vF('Paid on', 'paidDate', d.paidDate, 'date') + vS('Paid via', 'paidVia', UT_PAY_VIA, d.paidVia, '—') + vF('Payment reference', 'paidRef', d.paidRef, 'text', { attrs:' placeholder="Transfer ref, PR no., voucher no."' }) + vTa('Notes', 'notes', d.notes, { rows:2 })) +
     vFoot(b ? 'Save changes' : 'Save invoice', `saveUtBill('${id || ''}')`, b ? `deleteUtBill('${id}')` : ''), true);
   setTimeout(() => { const f = document.getElementById('vform'); if(f && f.prevReading) utBillCalc(f); }, 0);
@@ -21579,7 +21693,7 @@ function selectPrLineAsset(assetId, idx){
 let prQuoteAtt = null;
 async function prQuotePick(input){
   const files = [...input.files]; input.value = ''; if(!files.length) return; const info = document.getElementById('pr-quote-info'); info.textContent = 'Preparing…';
-  try{ prQuoteAtt = await agPrepare(files); info.textContent = '📎 ' + agAttText(prQuoteAtt) + ' (saved when you press Save)'; document.getElementById('pr-quote-act').textContent = 'Replace file'; }
+  try{ prQuoteAtt = await agPrepare(files); info.textContent = '📎 ' + agAttText(prQuoteAtt) + ' (saved when you press Save)'; document.getElementById('pr-quote-act').textContent = 'Change link'; }
   catch(e){ prQuoteAtt = null; info.textContent = 'Could not attach: ' + (e && e.message ? e.message : e); }
 }
 async function prReadQuote(btn){
@@ -21723,7 +21837,7 @@ function openPurchaseRequisitionForm(id){ prReadApprovals = null;
       </div>
     </div>
     </div>
-    ${AI_READ_URL ? `<div class="mb-4 rounded-lg border border-dashed border-slate-300 px-3.5 py-3 text-sm"><div class="font-semibold text-slate-700 mb-1.5">Quotation or proposal (optional)</div><div class="flex items-center gap-3 flex-wrap"><label class="font-semibold text-brand-600 hover:underline cursor-pointer"><input type="file" accept="application/pdf,image/*" multiple class="hidden" onchange="prQuotePick(this)"><span id="pr-quote-act">${editing && editing.quotationFile && editing.quotationFile.fileId ? 'Replace the attached file' : '📎 Attach the quotation (PDF or photo)'}</span></label><span id="pr-quote-info" class="text-xs text-slate-500">${editing && editing.quotationFile && editing.quotationFile.fileId ? '📎 ' + esc(editing.quotationFile.fileName || 'File') + ' kept' : ''}</span><button type="button" onclick="prReadQuote(this)" class="text-xs font-semibold text-brand-600 hover:underline">✨ Read it with AI</button></div><p class="text-[11.5px] text-slate-400 mt-1.5">Fills the items below. Check them before saving.</p></div>` : ''}
+    ${AI_READ_URL ? `<div class="mb-4 rounded-lg border border-dashed border-slate-300 px-3.5 py-3 text-sm"><div class="font-semibold text-slate-700 mb-1.5">Quotation or proposal (optional)</div><div class="flex items-center gap-3 flex-wrap"><label class="font-semibold text-brand-600 hover:underline cursor-pointer"><input type="file" accept="application/pdf,image/*" multiple class="hidden" onchange="prQuotePick(this)"><span id="pr-quote-act">${editing && editing.quotationFile && editing.quotationFile.fileId ? 'Change the link' : '🔗 Add link to the quotation'}</span></label><span id="pr-quote-info" class="text-xs text-slate-500">${editing && editing.quotationFile && editing.quotationFile.fileId ? '📎 ' + esc(editing.quotationFile.fileName || 'File') + ' kept' : ''}</span><button type="button" onclick="prReadQuote(this)" class="text-xs font-semibold text-brand-600 hover:underline">✨ Read it with AI</button></div><p class="text-[11.5px] text-slate-400 mt-1.5">Fills the items below. Check them before saving.</p></div>` : ''}
     <div class="text-xs font-semibold text-slate-600 mb-2">Items</div>
     <div id="pr-lines">${lines.map((line,idx)=>prLineItemHtml(idx, line)).join('')}</div>
     <button type="button" onclick="addPrLineItem()" class="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-600 hover:underline mb-5">+ Add another item</button>
@@ -22248,7 +22362,7 @@ function removeHandoverLine(idx){
 // the signed handover form kept with the record (original PDF, or photos) — uploads in the background
 let hoFormAtt = null;
 async function hoFormFile(input){ const files = [...input.files]; input.value = ''; if(!files.length) return; const info = document.getElementById('ho-att-info'); info.textContent = 'Preparing…';
-  try{ hoFormAtt = await agPrepare(files); info.textContent = '📎 ' + agAttText(hoFormAtt) + ' (saved with the handover)'; document.getElementById('ho-att-act').textContent = 'Replace file'; }catch(e){ hoFormAtt = null; info.textContent = 'Could not attach: ' + (e && e.message ? e.message : e); } }
+  try{ hoFormAtt = await agPrepare(files); info.textContent = '📎 ' + agAttText(hoFormAtt) + ' (saved with the handover)'; document.getElementById('ho-att-act').textContent = 'Change link'; }catch(e){ hoFormAtt = null; info.textContent = 'Could not attach: ' + (e && e.message ? e.message : e); } }
 async function hoBgUpload(hid, att){
   const h0 = state.handovers.find(x => x.id === hid), key = uid(); agUploads[key] = { name:att.name, f:0 }; agUploadBar();
   try{ const st = await agStore(att, (h0 && h0.referenceNumber) || '', f => { agUploads[key].f = f; agUploadBar(); });
@@ -22283,7 +22397,7 @@ function openHoDetail(id){
       <button type="button" onclick="generateHandoverDocument('${h.id}', this)" class="px-3 py-2 rounded-lg text-xs font-semibold border border-slate-300 text-slate-700 hover:bg-slate-50">Word</button>
       <button type="button" onclick="generateHandoverPdf('${h.id}', this)" class="px-3 py-2 rounded-lg text-xs font-semibold border border-slate-300 text-slate-700 hover:bg-slate-50">PDF</button>
       ${h.fileUrl ? `<a href="${esc(h.fileUrl)}" target="_blank" rel="noopener" class="text-xs font-semibold text-brand-600 hover:underline">Signed form ↗</a>` : ''}
-      ${h.signedFileId ? `<button type="button" onclick="hoOpenSigned('${h.id}')" class="text-xs font-semibold text-brand-600 hover:underline">📎 Signed handover</button>` : canEdit ? `<label class="text-xs font-semibold text-brand-600 hover:underline cursor-pointer"><input type="file" accept="application/pdf,image/*" multiple class="hidden" onchange="closeModal(); hoQuickFile(this, '${h.id}')">📎 Attach signed</label>` : ''}</div>
+      ${h.signedFileId ? `<button type="button" onclick="hoOpenSigned('${h.id}')" class="text-xs font-semibold text-brand-600 hover:underline">📎 Signed handover</button>` : canEdit ? `<label class="text-xs font-semibold text-brand-600 hover:underline cursor-pointer"><input type="file" accept="application/pdf,image/*" multiple class="hidden" onchange="closeModal(); hoQuickFile(this, '${h.id}')">🔗 Add link to signed</label>` : ''}</div>
     ${h.createdByName ? `<div class="text-[11px] text-slate-400 mt-4">Recorded by ${esc(h.createdByName)}${h.createdAt ? ' · ' + esc(fmtDate(String(h.createdAt).slice(0, 10))) : ''}</div>` : ''}`, true);
   if(canEdit){ const sh = document.getElementById('modal-share'), t = document.getElementById('modal-title'), b = document.createElement('button');
     b.type = 'button'; b.id = 'modal-edit'; b.title = 'Edit this handover'; b.textContent = '✎ Edit';
@@ -22369,7 +22483,7 @@ function openHandoverForm(id){ hoFormAtt = null;
     <div class="mb-5">
       <label class="block text-xs font-semibold text-slate-600 mb-1.5">Signed handover form <span class="font-normal text-slate-400">(optional)</span></label>
       <input type="hidden" id="ho-file-url" value="${editing?esc(editing.fileUrl||''):''}">${editing && editing.fileUrl && vSafeUrl(editing.fileUrl) ? `<div class="text-[11px] text-slate-400">Saved earlier as a link: ${vLink(editing.fileUrl, 'open')}</div>` : ''}
-      <div class="mt-2 rounded-lg border border-dashed border-slate-300 px-3.5 py-2.5 text-sm flex items-center gap-3 flex-wrap"><label class="font-semibold text-brand-600 hover:underline cursor-pointer"><input type="file" accept="application/pdf,image/*" multiple class="hidden" onchange="hoFormFile(this)"><span id="ho-att-act">${editing && editing.signedFileId ? 'Replace the signed handover' : '📎 Attach the signed handover (PDF)'}</span></label><span id="ho-att-info" class="text-xs text-slate-500">${editing && editing.signedFileId ? '📎 ' + esc(editing.signedFileName || 'Signed handover') + ' kept' : ''}</span>${editing && editing.signedFileId ? `<button type="button" onclick="closeModal(); hoRemoveSigned('${editing.id}')" class="text-xs text-slate-400 hover:text-rose-600 ml-auto">Remove file</button>` : ''}</div>
+      <div class="mt-2 rounded-lg border border-dashed border-slate-300 px-3.5 py-2.5 text-sm flex items-center gap-3 flex-wrap"><label class="font-semibold text-brand-600 hover:underline cursor-pointer"><input type="file" accept="application/pdf,image/*" multiple class="hidden" onchange="hoFormFile(this)"><span id="ho-att-act">${editing && editing.signedFileId ? 'Change the signed handover link' : '🔗 Add link to the signed handover'}</span></label><span id="ho-att-info" class="text-xs text-slate-500">${editing && editing.signedFileId ? '📎 ' + esc(editing.signedFileName || 'Signed handover') + ' kept' : ''}</span>${editing && editing.signedFileId ? `<button type="button" onclick="closeModal(); hoRemoveSigned('${editing.id}')" class="text-xs text-slate-400 hover:text-rose-600 ml-auto">Remove file</button>` : ''}</div>
       <div class="text-[11px] text-slate-400 mt-1.5">If you attach the signed form, nobody needs to sign here.</div>
     </div>
     <div class="flex justify-between items-center gap-2.5">
@@ -22590,7 +22704,7 @@ function viewHandovers(){
               <button type="button" onclick="generateHandoverPdf('${h.id}', this)" title="Download as a PDF (includes signatures)" class="px-3 py-2 rounded-lg text-xs font-semibold border border-slate-300 text-slate-700 hover:bg-slate-50">PDF</button>
             </div>
             ${h.fileUrl ? `<a href="${esc(h.fileUrl)}" target="_blank" rel="noopener" class="text-xs font-semibold text-brand-600 hover:underline">Signed form ↗</a>` : ''}
-            ${h.signedFileId ? `<button type="button" onclick="hoOpenSigned('${h.id}')" class="text-xs font-semibold text-brand-600 hover:underline" title="${esc(h.signedFileName || '')}">📎 Signed handover</button>` : `<label class="text-xs font-semibold text-brand-600 hover:underline cursor-pointer" title="Attach the signed handover form (PDF or photo)"><input type="file" accept="application/pdf,image/*" multiple class="hidden" onchange="hoQuickFile(this, '${h.id}')">📎 Attach signed</label>`}
+            ${h.signedFileId ? `<button type="button" onclick="hoOpenSigned('${h.id}')" class="text-xs font-semibold text-brand-600 hover:underline" title="${esc(h.signedFileName || '')}">📎 Signed handover</button>` : `<label class="text-xs font-semibold text-brand-600 hover:underline cursor-pointer" title="Attach the signed handover form"><input type="file" accept="application/pdf,image/*" multiple class="hidden" onchange="hoQuickFile(this, '${h.id}')">🔗 Add link to signed</label>`}
             <button type="button" onclick="openHoDetail('${h.id}')" class="text-xs font-semibold text-brand-600 hover:underline">Details</button>
           </div>
         </div>

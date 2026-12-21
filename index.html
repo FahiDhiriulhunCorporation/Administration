@@ -2339,7 +2339,7 @@ function navStruct(){
   nav.forEach(n => { if(n.section){ groups.push({ name:n.section, items:[] }); return; } if(!groups.length) groups.push({ name:null, items:[] }); groups[groups.length - 1].items.push(n); });
   const hubs = NAV_HUBS.map(h => Object.assign({}, h, { groups:[] }));
   groups.forEach(g => { let h = hubs.find(x => x.sections.includes(g.name)); if(!h){ h = { key:'x-' + g.name, label:g.name, icon:'folder', sections:[g.name], groups:[] }; hubs.splice(hubs.length - 1, 0, h); } h.groups.push(g); });
-  return hubs.filter(h => !h.hidden && h.groups.some(g => g.items.length));
+  return hubs.filter(h => (!h.hidden || (authUser && authUser.role === 'admin')) && h.groups.some(g => g.items.length));   // Archive is for admins only
 }
 function navPickHub(key){ ui.navHub = key; renderNav(); }
 function renderNav(){
@@ -5050,6 +5050,43 @@ const lkAtt = u => ({ link:u, name:lkName(u), pages:[], size:0, linkOnly:true })
 const lkStored = a => ({ fileId:lkEnc(a.link), fileName:a.name, filePages:0, fileKind:'link', fileUrl:a.link });
 function lkOpenUrl(u){ u = lkNorm(u); if(u) window.open(u, '_blank', 'noopener'); else toast('That link cannot be opened.', true); }
 function lkOpen(id){ lkOpenUrl(lkDec(id)); }
+// reads the file behind a link so the readers can fill the form from it (works for links the browser may open:
+// SharePoint / OneDrive through the connected Microsoft account, public files, Google Drive "anyone with the link").
+// A site that blocks it (or asks for a sign-in the app does not have) gives null — the link is still saved.
+async function lkFetchFile(url){
+  let host = ''; try{ host = new URL(url).hostname; }catch(e){}
+  const good = b => b && b.size && b.size <= 25 * 1024 * 1024 && !/^text\/html/i.test(b.type || '');
+  let blob = null, name = '';
+  const fromHead = r => { const m = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(r.headers.get('content-disposition') || ''); if(m){ try{ name = decodeURIComponent(m[1]); }catch(e){ name = m[1]; } } };
+  if(/sharepoint\.com$|onedrive\.live\.com$|1drv\.ms$/i.test(host) && typeof spOn === 'function' && spOn()){
+    try{
+      const tok = await spToken(true), enc = 'u!' + btoa(unescape(encodeURIComponent(url))).replace(/=+$/, '').replace(/\//g, '_').replace(/\+/g, '-');
+      const r = await fetch('https://graph.microsoft.com/v1.0/shares/' + enc + '/driveItem/content', { headers:{ Authorization:'Bearer ' + tok } });
+      if(r.ok){ const b = await r.blob(); if(good(b)){ blob = b; fromHead(r); } }
+    }catch(e){}
+  }
+  if(!blob){
+    let u = url; const g = /drive\.google\.com\/file\/d\/([^/?#]+)/.exec(url) || (/drive\.google\.com/.test(host) && /[?&]id=([^&#]+)/.exec(url));
+    if(g) u = 'https://drive.google.com/uc?export=download&id=' + g[1];
+    else if(/sharepoint\.com$|onedrive\.live\.com$/i.test(host) && !/[?&]download=1/.test(u)) u += (u.indexOf('?') < 0 ? '?' : '&') + 'download=1';
+    try{ const r = await fetch(u, { credentials:'omit' }); if(r.ok){ const b = await r.blob(); if(good(b)){ blob = b; fromHead(r); } } }catch(e){}
+  }
+  if(!blob) return null;
+  name = name || lkName(url);
+  let type = blob.type && !/octet-stream/i.test(blob.type) ? blob.type : (/\.pdf$/i.test(name) ? 'application/pdf' : /\.png$/i.test(name) ? 'image/png' : /\.jpe?g$/i.test(name) ? 'image/jpeg' : '');
+  if(!type){ const h = new Uint8Array(await blob.slice(0, 4).arrayBuffer()); type = h[0] === 0x25 && h[1] === 0x50 ? 'application/pdf' : h[0] === 0x89 ? 'image/png' : h[0] === 0xFF ? 'image/jpeg' : ''; }
+  if(!/\.[a-z0-9]{2,5}$/i.test(name)) name += type === 'application/pdf' ? '.pdf' : type === 'image/png' ? '.png' : type === 'image/jpeg' ? '.jpg' : '';
+  const f = new File([blob], name, { type }); f.isLink = true; f.link = url; return f;
+}
+// asks for a link, then hands back the file behind it (or a link-only stand-in when the site does not let the app read it)
+function lkPickFile(label, done){
+  lkPrompt(label, async url => {
+    toast('Reading the linked file…');
+    let f = null; try{ f = await lkFetchFile(url); }catch(e){}
+    if(!f){ f = { isLink:true, link:url, name:lkName(url), type:'', size:0 }; toast('Link added. The app could not open that file to read it, so type the details in.'); }
+    done(f);
+  });
+}
 // the box that asks for the link (its own layer, so a form that is open stays as it is)
 function lkPrompt(label, done){
   const old = document.getElementById('lk-ov'); if(old) old.remove();
@@ -5075,15 +5112,14 @@ function lkPrompt(label, done){
 function lkIsPicker(t){
   const acc = String(t.accept || ''), h = String(t.getAttribute('onchange') || '');
   if(!/pdf/i.test(acc) || typeof t.onchange !== 'function') return false;
-  if(/vehReadDoc|utReadInvoice|handleImageSelect|dashBgFile|sigpad/.test(h)) return false;
+  if(/handleImageSelect|dashBgFile|sigpad/.test(h)) return false;
   return true;
 }
 document.addEventListener('click', ev => {
   const t = ev.target; if(!t || t.tagName !== 'INPUT' || t.type !== 'file' || !lkIsPicker(t)) return;
   ev.preventDefault(); ev.stopPropagation();
   const lab = t.closest('label'), what = lab ? (lab.textContent || '').replace(/[🔗📎↻]/g, '').trim() : '';
-  lkPrompt(what && what.length < 70 ? what : 'Add the link to the file', url => {
-    const pf = { isLink:true, link:url, name:lkName(url), type:'', size:0 };
+  lkPickFile(what && what.length < 70 ? what : 'Add the link to the file', pf => {
     const fake = new Proxy(t, { get:(o, k) => k === 'files' ? [pf] : k === 'value' ? '' : (typeof o[k] === 'function' ? o[k].bind(o) : o[k]), set:(o, k, v) => { if(k !== 'value') o[k] = v; return true; } });
     try{ const r = t.onchange.call(fake, { target:fake, currentTarget:fake }); if(r && r.catch) r.catch(e => toast('Could not add the link: ' + (e && e.message ? e.message : e), true)); }
     catch(e){ toast('Could not add the link: ' + (e && e.message ? e.message : e), true); }
@@ -5324,7 +5360,7 @@ async function pcAiCheckStatement(){
 async function pcInvoiceFileChosen(input){
   const files = [...input.files]; if(!files.length) return; input.value = '';
   const st = document.getElementById('pc-inv-status');
-  if(files[0].isLink){ const row = pcAddInvoice({}); try{ await pcAttachToRow(row, files); st.textContent = 'Link added. Type the invoice details in.'; }catch(e){ st.textContent = 'Could not add the link: ' + (e && e.message ? e.message : e); } return; } st.textContent = 'Reading the invoice…';
+  if(files[0].isLink && !files[0].size){ const row = pcAddInvoice({}); try{ await pcAttachToRow(row, files); st.textContent = 'Link added. Type the invoice details in.'; }catch(e){ st.textContent = 'Could not add the link: ' + (e && e.message ? e.message : e); } return; } st.textContent = 'Reading the invoice…';
   try{
     let got = null, how = 'the text reader', aiErr = '';
     if(AI_READ_URL){ try{ got = pcFromAi(await utAiRead(files[0], 'petty-cash-invoice')); how = 'AI'; }catch(e){ console.error(e); aiErr = e && e.message ? e.message : String(e); } }
@@ -11233,9 +11269,7 @@ async function trReadInto(file, info){
 
 /* ---------- a travel request from its signed form: the file is read and the record made, attached ---------- */
 function trFormPick(viaAnya){
-  const i = document.createElement('input'); i.type = 'file'; i.accept = 'application/pdf,image/*'; i.multiple = true; i.style.display = 'none'; document.body.appendChild(i);
-  i.addEventListener('change', () => { const files = [...i.files]; i.remove(); if(files.length) trFromForm(files, viaAnya); });
-  i.click();
+  lkPickFile('Add the link to the signed travel request form', f => trFromForm([f], viaAnya));
 }
 // the details written on a travel request form
 function trParseForm(text){
@@ -15090,7 +15124,7 @@ function clLocs(){ return utCustomOrder().filter(l => clTpl(l.id)); }
 // a location counts for a week only once its checklist existed before that week ended
 const clSetBefore = (locId, week) => { const t = clTpl(locId); return !!t && (!t.createdAt || t.createdAt < Date.parse(clIsoAdd(week, 7) + 'T00:00:00')); };
 function clLastWeekMissing(){ const w = clIsoAdd(clWeekStart(vToday()), -7); return clLocs().filter(l => clSetBefore(l.id, w) && (st => !st.signed && !st.complete)(clStats(l.id, w))); }
-function clPendingCount(){ try{ return clLastWeekMissing().length; }catch(e){ return 0; } }
+function clPendingCount(){ return 0; }   // no reminders for the cleaning checklist
 
 function viewCleaning(){
   const week = vehUi.clWeek || (vehUi.clWeek = clWeekStart(vToday())), locs = clLocs(), admin = canManageInventory();
@@ -16059,7 +16093,7 @@ async function prReadForm(file, info){
 }
 let prReadApprovals = null;
 async function attReadInto(k, file, info){
-  if(!file || file.isLink) return;
+  if(!file || (file.isLink && !file.size)) return;
   if(k === 'pr-pr') return prReadForm(file, info);
   if(k === 'form' && document.getElementById('tr-people-box')) return trReadInto(file, info);
   const map = attReadMap(k); if(!map || !file) return;
@@ -18095,10 +18129,10 @@ function dashboardModuleSummary(){
     }),
     safe(() => {
       const locs = clLocs(), w = clWeekStart(vToday()), last = clIsoAdd(w, -7), st = locs.map(l => clStats(l.id, w)), ls = locs.map(l => clStats(l.id, last));
-      const avg = st.length ? Math.round(st.reduce((t, x) => t + x.pct, 0) / st.length) : 0, miss = clLastWeekMissing().length;
+      const avg = st.length ? Math.round(st.reduce((t, x) => t + x.pct, 0) / st.length) : 0, miss = 0;
       return card('cleaning', 'broom', 'Cleaning Checklist',
         [metric(fmtNum(locs.length), 'Locations'), metric(avg + '%', 'Done this week'), metric(fmtNum(st.filter(x => x.signed).length), 'Signed copies this week')],
-        [!locs.length ? note('No checklists set up yet') : '', miss ? note(plural(miss, 'location') + ": last week not completed", 'warn') : locs.some(l => clSetBefore(l.id, last)) ? note('Last week complete everywhere') : '']);
+        [!locs.length ? note('No checklists set up yet') : '', '']);
     }),
     ...['local', 'foreign'].map(sc => safe(() => {
       const month = localDateStr(new Date()).slice(0, 7), today = vToday(), wk = localDateStr(new Date(Date.now() + 7 * 86400000)), all = state.travelRequests.filter(t => (t.scope || 'local') === sc);

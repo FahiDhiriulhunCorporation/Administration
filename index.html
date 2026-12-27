@@ -7465,7 +7465,7 @@ function viewPettyCashStatement(){
 ===================================================================== */
 const LV_DEFAULT_TYPES = [
   { code:'AL', name:'Annual Leave', color:'#66FFFF' }, { code:'SL', name:'Sick Leave', color:'#F9A8D4' }, { code:'FR', name:'Family Responsibility Leave', color:'#A7F3D0' },
-  { code:'ML', name:'Maternity / Paternity Leave', color:'#FFFF00' }, { code:'NP', name:'No Pay Leave', color:'#D1D5DB' }, { code:'OD', name:'Official Duty / Training', color:'#BAE6FD' } ];
+  { code:'ML', name:'Maternity / Paternity Leave', color:'#FFFF00' }, { code:'NP', name:'No Pay Leave', color:'#D1D5DB' }, { code:'OD', name:'Official Duty / Training', color:'#BAE6FD' }, { code:'WFH', name:'Work From Home', color:'#DDD6FE' } ];
 const LV_DEFAULT_SCHEDULES = [
   { code:'OFFICIAL', short:'OF', name:'Official Working Hours', from:'08:00', to:'16:00', color:'#E2E8F0' },
   { code:'S1', short:'S1', name:'Shift 1', from:'08:00', to:'16:00', color:'#FEF3C7' }, { code:'S2', short:'S2', name:'Shift 2', from:'10:00', to:'18:00', color:'#FDE68A' },
@@ -7475,7 +7475,7 @@ const LV_DEFAULT_SCHEDULES = [
   { code:'RS1', short:'RS1', name:'Ramadaan Shift 1', from:'09:00', to:'14:00', color:'#BBF7D0' }, { code:'RS2', short:'RS2', name:'Ramadaan Shift 2', from:'11:00', to:'16:00', color:'#86EFAC' } ];
 const LV_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const LV_DOW = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-const lvTypes = () => (vehSettings.leaveTypes && vehSettings.leaveTypes.length ? vehSettings.leaveTypes : LV_DEFAULT_TYPES).filter(t => t.code !== 'BD' && t.code !== 'WA');
+const lvTypes = () => { const l = (vehSettings.leaveTypes && vehSettings.leaveTypes.length ? vehSettings.leaveTypes : LV_DEFAULT_TYPES).filter(t => t.code !== 'BD' && t.code !== 'WA'); return l.some(t => t.code === 'WFH') ? l : l.concat([LV_DEFAULT_TYPES.find(t => t.code === 'WFH')]); };   // Work From Home is always offered, also where the types were saved before it existed
 // other shifts a person may also work (recorded on Admin Staff for reference — the leave plan is still marked by hand)
 const lvIsRamSched = t => /^R/i.test(t.code) || /ramad/i.test(t.name || '');
 const sdShiftList = (main, extra) => [main].concat((extra || []).filter(c => c && c !== main)).map(c => lvShort(c)).join(' · ');

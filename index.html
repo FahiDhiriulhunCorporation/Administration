@@ -7789,7 +7789,7 @@ async function lvImportFile(input){
   }catch(e){ console.error(e); toast('Could not read that file: ' + (e && e.message ? e.message : e), true); }
 }
 // the leave plan on screen (month sheet or year summary, with its key) as a PDF: opens the print box on a landscape A3 page — choose "Save as PDF"
-function lvExportPdf(){
+function lvPrintPdf(){
   const el = document.getElementById('lv-print'); if(!el){ toast('Nothing to export.', true); return; }
   const year = vehUi.lvYear, mode = vehUi.lvMonth, title = 'Staff Leave Plan — ' + (mode ? LV_MONTHS[mode - 1] + ' ' + year : year + ' summary');
   const css = [...document.querySelectorAll('style, link[rel="stylesheet"]')].map(n => n.outerHTML).join('\n');
@@ -7801,6 +7801,29 @@ function lvExportPdf(){
   d.close();
   const go = () => { try{ fr.contentWindow.focus(); fr.contentWindow.print(); }catch(e){ toast('Could not open the print box.', true); } setTimeout(() => fr.remove(), 60000); };
   setTimeout(go, 700);
+}
+// the leave plan on screen (month sheet or year summary, with its key) saved as a PDF file, as it looks on screen
+async function lvExportPdf(){
+  const el = document.getElementById('lv-print'); if(!el){ toast('Nothing to export.', true); return; }
+  const year = vehUi.lvYear, mode = vehUi.lvMonth, title = 'Staff Leave Plan — ' + (mode ? LV_MONTHS[mode - 1] + ' ' + year : year + ' summary');
+  toast('Making the PDF…');
+  try{
+    await loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
+    const cs = getComputedStyle(document.body), bg = (/rgba?\(0, 0, 0, 0\)|transparent/.test(cs.backgroundColor) ? getComputedStyle(document.documentElement).backgroundColor : cs.backgroundColor) || '#fff';
+    const SC = 2, shot = await html2canvas(el, { scale:SC, backgroundColor:bg, useCORS:true, logging:false, windowWidth:Math.max(el.scrollWidth, 1300),
+      onclone: doc => { doc.querySelectorAll('#lv-print .lv-fit').forEach(x => { x.style.overflow = 'visible'; x.style.maxHeight = 'none'; }); doc.querySelectorAll('#lv-print [class*="sticky"]').forEach(x => { x.style.position = 'static'; }); } });
+    const pad = 20 * SC, th = 40 * SC, cv = document.createElement('canvas'); cv.width = shot.width + pad * 2; cv.height = shot.height + pad * 2 + th;
+    const g = cv.getContext('2d'); g.fillStyle = bg; g.fillRect(0, 0, cv.width, cv.height);
+    g.fillStyle = getComputedStyle(document.body).color || '#111'; g.font = '800 ' + (20 * SC) + 'px Inter, Arial, sans-serif'; g.textBaseline = 'middle'; g.fillText(title, pad, pad + th / 2);
+    g.drawImage(shot, pad, pad + th);
+    const SIZE = [1190.55, 841.89], pageH = Math.floor(cv.width * (SIZE[1] - 36) / (SIZE[0] - 36)), pages = [];
+    for(let y = 0; y < cv.height; y += pageH){
+      const h = Math.min(pageH, cv.height - y), pc = document.createElement('canvas'); pc.width = cv.width; pc.height = h;
+      const pg = pc.getContext('2d'); pg.fillStyle = bg; pg.fillRect(0, 0, pc.width, h); pg.drawImage(cv, 0, y, cv.width, h, 0, 0, cv.width, h);
+      pages.push({ jpeg:pc.toDataURL('image/jpeg', 0.92), w:pc.width, h });
+    }
+    downloadBlob(await jpegPagesPdf(pages, SIZE), 'Staff Leave Plan - ' + (mode ? LV_MONTHS[mode - 1] + ' ' + year : year + ' summary') + '.pdf');
+  }catch(e){ toast('Could not make the PDF file (' + (e && e.message ? e.message : e) + ') — opening the print box instead.', true); lvPrintPdf(); }
 }
 function lvExportCsv(){
   const year = vehUi.lvYear, days = []; for(let m = 1; m <= 12; m++) for(let d = 1; d <= lvDim(year, m); d++) days.push(lvIso(year, m, d));
@@ -12806,7 +12829,7 @@ async function agBgUpload(docId, att, voucher, apply){
 }
 async function agFileDel(fid){ if(!fid || lkIs(fid)) return; try{ const r = await pcFileRaw(fid); if(r && r.sp) spDelete(r.sp); }catch(e){} try{ const m = await pcFileRaw(fid); if(m && m.kind === 'pdf') for(let i = 0; i < (m.chunks || 0); i++) pcFileDelete(fid + '_c' + i); }catch(e){} pcFileDelete(fid); }
 /* ---------- every attachment can be viewed and downloaded as a PDF: a stored PDF as it is; photos / scans become a PDF (one page each) ---------- */
-async function jpegPagesPdf(pages){
+async function jpegPagesPdf(pages, size){
   const enc = new TextEncoder(), parts = [], offs = []; let len = 0;
   const push = x => { const b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); len += b.length; };
   const imgs = [];
@@ -12820,7 +12843,7 @@ async function jpegPagesPdf(pages){
   obj(1); push('1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n');
   obj(2); push('2 0 obj<</Type/Pages/Count ' + n + '/Kids[' + imgs.map((x, i) => (3 + i * 3) + ' 0 R').join(' ') + ']>>endobj\n');
   imgs.forEach((im, i) => {
-    const pg = 3 + i * 3, ct = pg + 1, ix = pg + 2, W = 595.28, H = 841.89, s = Math.min((W - 36) / im.w, (H - 36) / im.h), dw = im.w * s, dh = im.h * s, x = (W - dw) / 2, y = (H - dh) / 2;
+    const pg = 3 + i * 3, ct = pg + 1, ix = pg + 2, W = size ? size[0] : 595.28, H = size ? size[1] : 841.89, s = Math.min((W - 36) / im.w, (H - 36) / im.h), dw = im.w * s, dh = im.h * s, x = (W - dw) / 2, y = (H - dh) / 2;
     const c = 'q ' + dw.toFixed(2) + ' 0 0 ' + dh.toFixed(2) + ' ' + x.toFixed(2) + ' ' + y.toFixed(2) + ' cm /Im0 Do Q';
     obj(pg); push(pg + ' 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 ' + W + ' ' + H + ']/Resources<</XObject<</Im0 ' + ix + ' 0 R>>>>/Contents ' + ct + ' 0 R>>endobj\n');
     obj(ct); push(ct + ' 0 obj<</Length ' + c.length + '>>stream\n' + c + '\nendstream endobj\n');

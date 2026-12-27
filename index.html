@@ -7802,21 +7802,83 @@ function lvPrintPdf(){
   const go = () => { try{ fr.contentWindow.focus(); fr.contentWindow.print(); }catch(e){ toast('Could not open the print box.', true); } setTimeout(() => fr.remove(), 60000); };
   setTimeout(go, 700);
 }
+// draws an element and everything inside it onto a canvas, box by box and word by word, at the sizes it has on screen
+function lvDrawDom(root, SC){
+  const rr = root.getBoundingClientRect();
+  let maxX = rr.right, maxY = rr.bottom;
+  root.querySelectorAll('*').forEach(e => { const r = e.getBoundingClientRect(); if(r.width && r.height){ if(r.right > maxX) maxX = r.right; if(r.bottom > maxY) maxY = r.bottom; } });
+  const W = Math.ceil(maxX - rr.left), H = Math.ceil(maxY - rr.top);
+  const cv = document.createElement('canvas'); cv.width = W * SC; cv.height = H * SC;
+  const g = cv.getContext('2d'); g.scale(SC, SC);
+  const px = v => parseFloat(v) || 0, clear = c => !c || c === 'transparent' || /rgba\(\s*\d+,\s*\d+,\s*\d+,\s*0\s*\)/.test(c);
+  const alphaOf = el => { let a = 1; for(let n = el; n && n !== root.parentNode; n = n.parentElement){ const o = parseFloat(getComputedStyle(n).opacity); if(!isNaN(o)) a *= o; } return a; };
+  function drawBox(el, cs){
+    const r = el.getBoundingClientRect(); if(!r.width || !r.height) return;
+    const x = r.left - rr.left, y = r.top - rr.top, w = r.width, h = r.height;
+    g.save(); g.globalAlpha = alphaOf(el);
+    if(el.matches('i.lv-li, i.lv-eo')){               // the late sign in / early sign out corner marks
+      g.fillStyle = el.classList.contains('lv-li') ? cs.borderTopColor : cs.borderBottomColor; g.beginPath();
+      if(el.classList.contains('lv-li')){ g.moveTo(x, y); g.lineTo(x + w, y); g.lineTo(x, y + h); } else { g.moveTo(x + w, y + h); g.lineTo(x + w, y); g.lineTo(x, y + h); }
+      g.closePath(); g.fill(); g.restore(); return;
+    }
+    const rad = Math.min(px(cs.borderTopLeftRadius), w / 2, h / 2);
+    const path = () => { g.beginPath(); if(rad > 0 && g.roundRect) g.roundRect(x, y, w, h, rad); else g.rect(x, y, w, h); };
+    if(!clear(cs.backgroundColor)){ g.fillStyle = cs.backgroundColor; path(); g.fill(); }
+    ((cs.backgroundImage || '').match(/(?:repeating-)?linear-gradient\((?:[^()]|\([^()]*\))*\)/g) || []).forEach(L => {
+      const col = (L.match(/rgba?\([^)]*\)/) || [])[0]; if(!col) return;
+      if(/^repeating/.test(L)){                       // diagonal hatching (days off, public holidays)
+        const m = /\)\s+0px\s+([\d.]+)px,\s*rgba\(0, 0, 0, 0\)\s+[\d.]+px\s+([\d.]+)px/.exec(L), w1 = m ? +m[1] : 4, per = m ? +m[2] : 8;
+        g.save(); path(); g.clip(); g.strokeStyle = col; g.lineWidth = w1 * 1.4142;
+        for(let k = -h; k < w + h; k += per * 1.4142){ g.beginPath(); g.moveTo(x + k, y + h); g.lineTo(x + k + h, y); g.stroke(); }
+        g.restore();
+      } else { g.fillStyle = col; path(); g.fill(); }
+    });
+    const bw = ['Top', 'Right', 'Bottom', 'Left'].map(sd => cs['border' + sd + 'Style'] === 'none' || clear(cs['border' + sd + 'Color']) ? 0 : px(cs['border' + sd + 'Width']));
+    if(rad > 0 && bw.every(v => v === bw[0]) && bw[0] > 0){ g.strokeStyle = cs.borderTopColor; g.lineWidth = bw[0]; g.beginPath(); if(g.roundRect) g.roundRect(x + bw[0] / 2, y + bw[0] / 2, w - bw[0], h - bw[0], Math.max(0, rad - bw[0] / 2)); else g.rect(x, y, w, h); g.stroke(); }
+    else {
+      if(bw[0]){ g.fillStyle = cs.borderTopColor; g.fillRect(x, y, w, bw[0]); }
+      if(bw[2]){ g.fillStyle = cs.borderBottomColor; g.fillRect(x, y + h - bw[2], w, bw[2]); }
+      if(bw[3]){ g.fillStyle = cs.borderLeftColor; g.fillRect(x, y, bw[3], h); }
+      if(bw[1]){ g.fillStyle = cs.borderRightColor; g.fillRect(x + w - bw[1], y, bw[1], h); }
+    }
+    g.restore();
+  }
+  function drawText(tn){
+    const el = tn.parentElement; if(!el) return; const cs = getComputedStyle(el); if(cs.display === 'none' || cs.visibility === 'hidden') return;
+    const t = tn.nodeValue; if(!t || !t.trim()) return;
+    g.save(); g.globalAlpha = alphaOf(el); g.font = cs.fontStyle + ' ' + cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily; g.fillStyle = cs.color; g.textBaseline = 'middle';
+    try{ g.letterSpacing = cs.letterSpacing === 'normal' ? '0px' : cs.letterSpacing; }catch(e){}
+    const tt = cs.textTransform, re = /\S+/g, rg = document.createRange(); let m;
+    while((m = re.exec(t))){
+      rg.setStart(tn, m.index); rg.setEnd(tn, m.index + m[0].length); const q = rg.getClientRects()[0]; if(!q || !q.width) continue;
+      let word = m[0]; if(tt === 'uppercase') word = word.toUpperCase(); else if(tt === 'lowercase') word = word.toLowerCase(); else if(tt === 'capitalize') word = word.charAt(0).toUpperCase() + word.slice(1);
+      g.fillText(word, q.left - rr.left, q.top - rr.top + q.height / 2 + 0.5);
+    }
+    g.restore();
+  }
+  (function walk(n){
+    if(n.nodeType === 3){ drawText(n); return; }
+    if(n.nodeType !== 1 || /^(STYLE|SCRIPT|svg)$/i.test(n.tagName)) return;
+    const cs = getComputedStyle(n); if(cs.display === 'none') return;
+    if(cs.visibility !== 'hidden') drawBox(n, cs);
+    n.childNodes.forEach(walk);
+  })(root);
+  return cv;
+}
 // the leave plan on screen (month sheet or year summary, with its key) saved as a PDF file, as it looks on screen
 async function lvExportPdf(){
   const el = document.getElementById('lv-print'); if(!el){ toast('Nothing to export.', true); return; }
   const year = vehUi.lvYear, mode = vehUi.lvMonth, title = 'Staff Leave Plan — ' + (mode ? LV_MONTHS[mode - 1] + ' ' + year : year + ' summary');
   toast('Making the PDF…');
   try{
-    await loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
     const cs = getComputedStyle(document.body), bg = (/rgba?\(0, 0, 0, 0\)|transparent/.test(cs.backgroundColor) ? getComputedStyle(document.documentElement).backgroundColor : cs.backgroundColor) || '#fff';
-    const SC = 2, shot = await html2canvas(el, { scale:SC, backgroundColor:bg, useCORS:true, logging:false, windowWidth:Math.max(el.scrollWidth, 1300),
-      onclone: doc => { doc.querySelectorAll('#lv-print .lv-fit').forEach(x => { x.style.overflow = 'visible'; x.style.maxHeight = 'none'; }); doc.querySelectorAll('#lv-print [class*="sticky"]').forEach(x => { x.style.position = 'static'; }); } });
+    const SC = 2, shot = lvDrawDom(el, SC);
     const pad = 20 * SC, th = 40 * SC, cv = document.createElement('canvas'); cv.width = shot.width + pad * 2; cv.height = shot.height + pad * 2 + th;
     const g = cv.getContext('2d'); g.fillStyle = bg; g.fillRect(0, 0, cv.width, cv.height);
     g.fillStyle = getComputedStyle(document.body).color || '#111'; g.font = '800 ' + (20 * SC) + 'px Inter, Arial, sans-serif'; g.textBaseline = 'middle'; g.fillText(title, pad, pad + th / 2);
     g.drawImage(shot, pad, pad + th);
-    const SIZE = [1190.55, 841.89], pageH = Math.floor(cv.width * (SIZE[1] - 36) / (SIZE[0] - 36)), pages = [];
+    let SIZE = [1190.55, 841.89], pageH = Math.floor(cv.width * (SIZE[1] - 36) / (SIZE[0] - 36)); const pages = [];
+    if(cv.height <= pageH * 1.45){ SIZE = [1190.55, (1190.55 - 36) * cv.height / cv.width + 36]; pageH = cv.height; }   // one page, sized to the chart
     for(let y = 0; y < cv.height; y += pageH){
       const h = Math.min(pageH, cv.height - y), pc = document.createElement('canvas'); pc.width = cv.width; pc.height = h;
       const pg = pc.getContext('2d'); pg.fillStyle = bg; pg.fillRect(0, 0, pc.width, h); pg.drawImage(cv, 0, y, cv.width, h, 0, 0, cv.width, h);
